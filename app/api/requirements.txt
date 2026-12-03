@@ -7,7 +7,7 @@ google-auth==2.38.0
 google-genai==1.7.0
 gunicorn==23.0.0
 pgvector==0.3.6
-psycopg[binary]==3.2.5
+psycopg[binary]>=3.2.10,<4.0
 python-dotenv==1.0.1
-SQLAlchemy==2.0.38
+SQLAlchemy>=2.0.38,<2.1
 pytest==8.3.5
