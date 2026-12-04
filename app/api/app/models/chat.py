@@ -5,11 +5,13 @@ import uuid
 from datetime import datetime, timezone
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import DateTime, Enum, ForeignKey, String, Text, Uuid, func
+from sqlalchemy import DateTime, Enum, ForeignKey, Index, String, Text, Uuid, func
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ..extensions import db
+
+EMBEDDING_DIMENSION = 768
 
 
 @compiles(Vector, "sqlite")
@@ -103,11 +105,21 @@ class MessageEmbedding(db.Model):
     """Vector embedding storage for persistent AI conversational memory."""
 
     __tablename__ = "message_embeddings"
+    __table_args__ = (
+        Index(
+            "ix_message_embeddings_embedding_cosine",
+            "embedding",
+            postgresql_using="hnsw",
+            postgresql_ops={"embedding": "vector_cosine_ops"},
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     message_id: Mapped[uuid.UUID] = mapped_column(
         Uuid, ForeignKey("messages.id", ondelete="CASCADE"), unique=True, nullable=False
     )
-    embedding: Mapped[list[float]] = mapped_column(Vector(768), nullable=False)
+    embedding: Mapped[list[float]] = mapped_column(
+        Vector(EMBEDDING_DIMENSION), nullable=False
+    )
 
     message = relationship("Message", back_populates="embedding_record")

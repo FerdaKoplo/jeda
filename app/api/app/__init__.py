@@ -1,11 +1,30 @@
 """Application factory for the JEDA Flask API."""
 
 import os
+
 from flask import Flask
+from pgvector.psycopg import register_vector
+from sqlalchemy import event
 
 from .config import CONFIG_MAP
 from .extensions import cors, db, jwt, migrate
 from .routes import register_blueprints
+
+
+def _register_pgvector_listener(app: Flask) -> None:
+    """Register pgvector adapter on PostgreSQL DBAPI connections."""
+    with app.app_context():
+        engine = db.engine
+        if engine.dialect.name != "postgresql":
+            return
+
+        @event.listens_for(engine, "connect")
+        def _on_connect(dbapi_connection, _connection_record):
+            try:
+                register_vector(dbapi_connection)
+            except Exception:
+                # Extension may not exist yet before the initial migration runs.
+                pass
 
 
 def create_app(config_name: str | None = None) -> Flask:
@@ -22,5 +41,6 @@ def create_app(config_name: str | None = None) -> Flask:
 
     from . import models  # noqa: F401
 
+    _register_pgvector_listener(app)
     register_blueprints(app)
     return app
