@@ -20,5 +20,7 @@ def create_app(config_name: str | None = None) -> Flask:
     jwt.init_app(app)
     cors.init_app(app, resources={r"/api/*": {"origins": app.config["CORS_ORIGINS"]}})
 
+    from . import models  # noqa: F401
+
     register_blueprints(app)
     return app

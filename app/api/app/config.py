@@ -11,7 +11,7 @@ class BaseConfig:
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_DATABASE_URI = os.getenv(
         "DATABASE_URL",
-        "postgresql+psycopg://jeda:jeda_password@localhost:5432/jeda_db",
+        "postgresql+psycopg://jeda:jeda_password@localhost:5433/jeda_db",
     )
     CORS_ORIGINS = os.getenv("CORS_ORIGINS", "*")
     GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
