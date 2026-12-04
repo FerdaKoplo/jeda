@@ -7,7 +7,7 @@ from datetime import datetime
 from sqlalchemy import DateTime, Enum, ForeignKey, String, Text, Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from ..extensions import db
+from ..extensions import BaseModel
 
 
 class RoutineStatus(str, enum.Enum):
@@ -19,7 +19,7 @@ class RoutineStatus(str, enum.Enum):
     MISSED = "missed"
 
 
-class Routine(db.Model):
+class Routine(BaseModel):
     """Academic agenda, sleep log, or activity routine with coping recommendation."""
 
     __tablename__ = "routines"

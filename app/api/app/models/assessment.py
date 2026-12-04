@@ -1,15 +1,15 @@
 """Assessment models matching ERD Tables III.8 - III.9."""
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import DateTime, Float, ForeignKey, Integer, String, Text, Uuid, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from ..extensions import db
+from ..extensions import BaseModel
 
 
-class DassAnalysis(db.Model):
+class DassAnalysis(BaseModel):
     """Recorded DASS-21 subscale scores and sentiment label for a chat session."""
 
     __tablename__ = "dass_analysis"
@@ -25,7 +25,7 @@ class DassAnalysis(db.Model):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
-        default=lambda: datetime.now(timezone.utc),
+        default=lambda: datetime.now(UTC),
         server_default=func.now(),
     )
 
@@ -44,7 +44,7 @@ class DassAnalysis(db.Model):
         }
 
 
-class StressPrediction(db.Model):
+class StressPrediction(BaseModel):
     """AI stress prediction probability and coping recommendation per user."""
 
     __tablename__ = "stress_predictions"
@@ -58,7 +58,7 @@ class StressPrediction(db.Model):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
-        default=lambda: datetime.now(timezone.utc),
+        default=lambda: datetime.now(UTC),
         server_default=func.now(),
     )
 

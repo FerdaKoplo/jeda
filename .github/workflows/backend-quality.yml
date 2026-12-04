@@ -1,0 +1,54 @@
+name: Backend Code Quality
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "app/api/**"
+      - ".github/workflows/backend-quality.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "app/api/**"
+      - ".github/workflows/backend-quality.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint-and-typecheck:
+    name: Ruff & Pyright
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app/api
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            app/api/requirements.txt
+            app/api/requirements-dev.txt
+
+      - name: Install backend and dev dependencies into .venv
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install --upgrade pip
+          .venv/bin/pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Run Ruff lint
+        run: .venv/bin/ruff check .
+
+      - name: Run Ruff format check
+        run: .venv/bin/ruff format --check .
+
+      - name: Run Pyright type check
+        run: .venv/bin/pyright

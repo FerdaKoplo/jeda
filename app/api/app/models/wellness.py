@@ -2,12 +2,12 @@
 
 import enum
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import DateTime, Enum, ForeignKey, Integer, String, Text, Uuid, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from ..extensions import db
+from ..extensions import BaseModel
 
 
 class EmergencyStatus(str, enum.Enum):
@@ -17,7 +17,7 @@ class EmergencyStatus(str, enum.Enum):
     RESOLVED = "resolved"
 
 
-class RelaxationLog(db.Model):
+class RelaxationLog(BaseModel):
     """Usage log for coping exercises and audio ambience relaxation sessions."""
 
     __tablename__ = "relaxation_logs"
@@ -33,7 +33,7 @@ class RelaxationLog(db.Model):
     accessed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
-        default=lambda: datetime.now(timezone.utc),
+        default=lambda: datetime.now(UTC),
         server_default=func.now(),
     )
 
@@ -52,7 +52,7 @@ class RelaxationLog(db.Model):
         }
 
 
-class EmergencyLog(db.Model):
+class EmergencyLog(BaseModel):
     """Audit log for SOS / Panic Button activations."""
 
     __tablename__ = "emergency_logs"
@@ -64,7 +64,7 @@ class EmergencyLog(db.Model):
     triggered_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
-        default=lambda: datetime.now(timezone.utc),
+        default=lambda: datetime.now(UTC),
         server_default=func.now(),
     )
     status: Mapped[EmergencyStatus] = mapped_column(

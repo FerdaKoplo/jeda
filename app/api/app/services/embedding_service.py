@@ -41,9 +41,7 @@ def search_similar_messages(
             f"Expected {EMBEDDING_DIMENSION}-dimensional embedding, got {len(query_embedding)}."
         )
 
-    distance = MessageEmbedding.embedding.cosine_distance(query_embedding).label(
-        "distance"
-    )
+    distance = MessageEmbedding.embedding.cosine_distance(query_embedding).label("distance")
     query = (
         db.session.query(Message, distance)
         .join(MessageEmbedding, Message.id == MessageEmbedding.message_id)

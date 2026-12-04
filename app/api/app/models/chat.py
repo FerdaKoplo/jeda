@@ -2,14 +2,14 @@
 
 import enum
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import DateTime, Enum, ForeignKey, Index, String, Text, Uuid, func
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from ..extensions import db
+from ..extensions import BaseModel
 
 EMBEDDING_DIMENSION = 768
 
@@ -27,7 +27,7 @@ class MediaSource(str, enum.Enum):
     VOICE_TRANSCRIPT = "voice_transcript"
 
 
-class ChatSession(db.Model):
+class ChatSession(BaseModel):
     """Conversation session between a student and Shirley."""
 
     __tablename__ = "chat_sessions"
@@ -39,21 +39,19 @@ class ChatSession(db.Model):
     started_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
-        default=lambda: datetime.now(timezone.utc),
+        default=lambda: datetime.now(UTC),
         server_default=func.now(),
     )
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     user = relationship("User", back_populates="chat_sessions")
-    messages = relationship(
-        "Message", back_populates="session", cascade="all, delete-orphan"
-    )
+    messages = relationship("Message", back_populates="session", cascade="all, delete-orphan")
     dass_analyses = relationship(
         "DassAnalysis", back_populates="session", cascade="all, delete-orphan"
     )
 
 
-class Message(db.Model):
+class Message(BaseModel):
     """Individual user or Shirley chat message."""
 
     __tablename__ = "messages"
@@ -77,7 +75,7 @@ class Message(db.Model):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
-        default=lambda: datetime.now(timezone.utc),
+        default=lambda: datetime.now(UTC),
         server_default=func.now(),
     )
 
@@ -101,7 +99,7 @@ class Message(db.Model):
         }
 
 
-class MessageEmbedding(db.Model):
+class MessageEmbedding(BaseModel):
     """Vector embedding storage for persistent AI conversational memory."""
 
     __tablename__ = "message_embeddings"
@@ -118,8 +116,6 @@ class MessageEmbedding(db.Model):
     message_id: Mapped[uuid.UUID] = mapped_column(
         Uuid, ForeignKey("messages.id", ondelete="CASCADE"), unique=True, nullable=False
     )
-    embedding: Mapped[list[float]] = mapped_column(
-        Vector(EMBEDDING_DIMENSION), nullable=False
-    )
+    embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_DIMENSION), nullable=False)
 
     message = relationship("Message", back_populates="embedding_record")

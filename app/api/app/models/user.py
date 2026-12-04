@@ -2,12 +2,12 @@
 
 import enum
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import DateTime, Enum, String, Uuid, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from ..extensions import db
+from ..extensions import BaseModel
 
 
 class UserRole(str, enum.Enum):
@@ -25,7 +25,7 @@ class RiskStatus(str, enum.Enum):
     HIGH = "high"
 
 
-class User(db.Model):
+class User(BaseModel):
     """Registered mahasiswa or spesialis account."""
 
     __tablename__ = "users"
@@ -50,14 +50,12 @@ class User(db.Model):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
-        default=lambda: datetime.now(timezone.utc),
+        default=lambda: datetime.now(UTC),
         server_default=func.now(),
     )
 
     routines = relationship("Routine", back_populates="user", cascade="all, delete-orphan")
-    chat_sessions = relationship(
-        "ChatSession", back_populates="user", cascade="all, delete-orphan"
-    )
+    chat_sessions = relationship("ChatSession", back_populates="user", cascade="all, delete-orphan")
     stress_predictions = relationship(
         "StressPrediction", back_populates="user", cascade="all, delete-orphan"
     )
