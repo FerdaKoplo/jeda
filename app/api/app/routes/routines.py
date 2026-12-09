@@ -18,6 +18,16 @@ from ..utils import get_current_user_id, role_required
 routines_bp = Blueprint("routines", __name__)
 
 
+def _parse_json_object() -> dict:
+    """Extract a JSON object body or raise RoutineValidationError."""
+    payload = request.get_json(silent=True)
+    if payload is None:
+        return {}
+    if not isinstance(payload, dict):
+        raise RoutineValidationError("JSON object body is required.")
+    return payload
+
+
 @routines_bp.get("", strict_slashes=False)
 @role_required("mahasiswa")
 def list_routines():
@@ -55,8 +65,8 @@ def daily_summary():
 @role_required("mahasiswa")
 def create_routine():
     """Create a new academic, sleep, or activity routine item."""
-    payload = request.get_json(silent=True) or {}
     try:
+        payload = _parse_json_object()
         routine = create_routine_for_user(get_current_user_id(), payload)
     except RoutineValidationError as exc:
         return jsonify({"error": "Bad request", "message": str(exc)}), 400
@@ -78,8 +88,8 @@ def get_routine(routine_id: uuid.UUID):
 @role_required("mahasiswa")
 def update_routine(routine_id: uuid.UUID):
     """Update status, schedule, or details for a student's routine."""
-    payload = request.get_json(silent=True) or {}
     try:
+        payload = _parse_json_object()
         routine = update_routine_for_user(get_current_user_id(), routine_id, payload)
     except RoutineValidationError as exc:
         return jsonify({"error": "Bad request", "message": str(exc)}), 400

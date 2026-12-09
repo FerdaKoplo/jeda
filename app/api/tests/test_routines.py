@@ -1,5 +1,7 @@
 """Tests for the Routines / Agenda module."""
 
+import pytest
+
 from app.services.auth_service import create_spesialis
 
 
@@ -191,3 +193,222 @@ def test_daily_summary_sleep_adequacy_boundaries(client, monkeypatch):
     good_data = good_sleep.get_json()
     assert good_data["sleep_minutes"] == 450
     assert good_data["sleep_adequate"] is True
+
+
+@pytest.mark.parametrize("bad_body", [[], "raw-string", 123, True])
+def test_routines_reject_non_object_json_bodies(client, monkeypatch, bad_body):
+    """POST and PATCH reject non-object JSON payloads with 400."""
+    token = _login_student(
+        client, monkeypatch, "sub-rbody", "rbody@student.telkomuniversity.ac.id", "RBody"
+    )
+    headers = {"Authorization": f"Bearer {token}"}
+
+    created = client.post(
+        "/api/v1/routines",
+        headers=headers,
+        json={
+            "category": "activity",
+            "title": "Jalan Pagi",
+            "start_time": "2026-04-21T06:00:00+00:00",
+            "end_time": "2026-04-21T06:30:00+00:00",
+        },
+    )
+    routine_id = created.get_json()["routine"]["id"]
+
+    assert client.post("/api/v1/routines", headers=headers, json=bad_body).status_code == 400
+    assert (
+        client.patch(f"/api/v1/routines/{routine_id}", headers=headers, json=bad_body).status_code
+        == 400
+    )
+
+
+@pytest.mark.parametrize(
+    "bad_payload",
+    [
+        {
+            "category": "academic",
+            "title": 123,
+            "start_time": "2026-04-21T08:00:00+00:00",
+            "end_time": "2026-04-21T09:00:00+00:00",
+        },
+        {
+            "category": "academic",
+            "title": "   ",
+            "start_time": "2026-04-21T08:00:00+00:00",
+            "end_time": "2026-04-21T09:00:00+00:00",
+        },
+        {
+            "category": "academic",
+            "title": "x" * 201,
+            "start_time": "2026-04-21T08:00:00+00:00",
+            "end_time": "2026-04-21T09:00:00+00:00",
+        },
+        {
+            "category": "academic",
+            "title": "OK",
+            "description": 99,
+            "start_time": "2026-04-21T08:00:00+00:00",
+            "end_time": "2026-04-21T09:00:00+00:00",
+        },
+        {
+            "category": "academic",
+            "title": "OK",
+            "recommended_coping": "x" * 121,
+            "start_time": "2026-04-21T08:00:00+00:00",
+            "end_time": "2026-04-21T09:00:00+00:00",
+        },
+        {
+            "category": "academic",
+            "title": "OK",
+            "start_time": 123,
+            "end_time": "2026-04-21T09:00:00+00:00",
+        },
+        {
+            "category": "academic",
+            "title": "OK",
+            "status": "unknown",
+            "start_time": "2026-04-21T08:00:00+00:00",
+            "end_time": "2026-04-21T09:00:00+00:00",
+        },
+    ],
+)
+def test_routine_field_type_and_length_validation(client, monkeypatch, bad_payload):
+    """Reject non-string fields, blank/oversized titles, oversized coping, and bad statuses."""
+    token = _login_student(
+        client, monkeypatch, "sub-rtypes", "rtypes@student.telkomuniversity.ac.id", "RTypes"
+    )
+    resp = client.post(
+        "/api/v1/routines",
+        headers={"Authorization": f"Bearer {token}"},
+        json=bad_payload,
+    )
+    assert resp.status_code == 400
+
+
+def test_partial_patch_time_comparison_and_coping_clear(client, monkeypatch):
+    """Partial PATCH of only start_time or end_time compares safely across naive/aware datetimes."""
+    token = _login_student(
+        client, monkeypatch, "sub-patch", "patch@student.telkomuniversity.ac.id", "Patcher"
+    )
+    headers = {"Authorization": f"Bearer {token}"}
+
+    created = client.post(
+        "/api/v1/routines",
+        headers=headers,
+        json={
+            "category": "academic",
+            "title": "Tugas Akhir",
+            "start_time": "2026-04-21T08:00:00+00:00",
+            "end_time": "2026-04-21T10:00:00+00:00",
+        },
+    )
+    routine_id = created.get_json()["routine"]["id"]
+
+    # Updating only end_time to a later valid time succeeds
+    ok_end = client.patch(
+        f"/api/v1/routines/{routine_id}",
+        headers=headers,
+        json={"end_time": "2026-04-21T11:30:00+00:00"},
+    )
+    assert ok_end.status_code == 200
+
+    # Updating only start_time past end_time fails cleanly with 400
+    bad_start = client.patch(
+        f"/api/v1/routines/{routine_id}",
+        headers=headers,
+        json={"start_time": "2026-04-21T12:00:00+00:00"},
+    )
+    assert bad_start.status_code == 400
+
+    # Clearing recommended_coping to empty triggers fallback in daily summary
+    cleared = client.patch(
+        f"/api/v1/routines/{routine_id}",
+        headers=headers,
+        json={"recommended_coping": "   "},
+    )
+    assert cleared.status_code == 200
+    assert cleared.get_json()["routine"]["recommended_coping"] is None
+
+    summary = client.get("/api/v1/routines/summary?date=2026-04-21", headers=headers)
+    assert summary.status_code == 200
+    assert summary.get_json()["recommended_coping"] == ["Latihan Nafas", "Pomodoro"]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "month=2026-4",
+        "month=2026-13",
+        "month=2026-00",
+        "date=20260421",
+        "date=",
+        "date=2026-04-21&month=2026-04",
+        "category=unknown",
+        "status=invalid",
+    ],
+)
+def test_routine_filter_query_edge_cases(client, monkeypatch, query):
+    """Reject malformed date/month formats, combined date+month, and invalid filter values."""
+    token = _login_student(
+        client, monkeypatch, "sub-flt", "flt@student.telkomuniversity.ac.id", "Filter"
+    )
+    resp = client.get(
+        f"/api/v1/routines?{query}",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert resp.status_code == 400
+
+
+def test_december_month_filter_and_overnight_sleep_attribution(client, monkeypatch):
+    """Verify December rollover filter and overnight sleep window attribution (419m vs 420m)."""
+    token = _login_student(
+        client, monkeypatch, "sub-ov", "ov@student.telkomuniversity.ac.id", "Overnight"
+    )
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # December routine (tests month == 12 -> next year rollover)
+    dec = client.post(
+        "/api/v1/routines",
+        headers=headers,
+        json={
+            "category": "academic",
+            "title": "UAS Desember",
+            "start_time": "2026-12-31T15:00:00+07:00",
+            "end_time": "2026-12-31T17:00:00+07:00",
+        },
+    )
+    assert dec.status_code == 201
+    dec_list = client.get("/api/v1/routines?month=2026-12", headers=headers)
+    assert dec_list.status_code == 200
+    assert len(dec_list.get_json()["routines"]) == 1
+
+    # Night 1: 2026-04-20 23:00 -> 2026-04-21 05:59 UTC (419 minutes -> inadequate!)
+    client.post(
+        "/api/v1/routines",
+        headers=headers,
+        json={
+            "category": "sleep",
+            "title": "Tidur 6j59m",
+            "start_time": "2026-04-20T23:00:00+00:00",
+            "end_time": "2026-04-21T05:59:00+00:00",
+        },
+    )
+    # Night 2: 2026-04-21 23:00 -> 2026-04-22 06:00 UTC (420 minutes -> adequate, belongs to 2026-04-22!)
+    client.post(
+        "/api/v1/routines",
+        headers=headers,
+        json={
+            "category": "sleep",
+            "title": "Tidur 7j00m",
+            "start_time": "2026-04-21T23:00:00+00:00",
+            "end_time": "2026-04-22T06:00:00+00:00",
+        },
+    )
+
+    apr21 = client.get("/api/v1/routines/summary?date=2026-04-21", headers=headers).get_json()
+    assert apr21["sleep_minutes"] == 419
+    assert apr21["sleep_adequate"] is False
+
+    apr22 = client.get("/api/v1/routines/summary?date=2026-04-22", headers=headers).get_json()
+    assert apr22["sleep_minutes"] == 420
+    assert apr22["sleep_adequate"] is True
