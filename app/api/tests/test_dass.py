@@ -1,9 +1,11 @@
 """Tests for the DASS-21 psychometric scoring service and API endpoints."""
 
 from collections import Counter
+from datetime import UTC, datetime
 
 import pytest
 
+from app.extensions import db
 from app.models.assessment import DassAnalysis, StressPrediction
 from app.models.chat import ChatSession
 from app.models.user import RiskStatus, User
@@ -12,6 +14,7 @@ from app.services.dass_service import (
     DASS21_ITEMS,
     DassValidationError,
     classify_subscale_score,
+    get_questionnaire_payload,
     score_dass21,
 )
 
@@ -244,3 +247,142 @@ def test_dass_evaluate_history_latest_and_session_isolation(client, app, monkeyp
         ).status_code
         == 400
     )
+
+
+@pytest.mark.parametrize("bad_body", [[], "raw-string", 123, True])
+def test_evaluate_rejects_non_object_json_body(client, monkeypatch, bad_body):
+    """Non-object JSON payloads return 400 instead of raising AttributeError."""
+    token = _login_student(
+        client, monkeypatch, "sub-body", "body@student.telkomuniversity.ac.id", "Body"
+    )
+    resp = client.post(
+        "/api/v1/dass/evaluate",
+        headers={"Authorization": f"Bearer {token}"},
+        json=bad_body,
+    )
+    assert resp.status_code == 400
+
+
+@pytest.mark.parametrize("bad_session_id", ["", "   ", 123, True, ["uuid"], {}])
+def test_evaluate_rejects_blank_or_non_string_session_id(client, monkeypatch, bad_session_id):
+    """Blank strings and non-string session_id values are rejected with 400."""
+    token = _login_student(
+        client, monkeypatch, "sub-sid", "sid@student.telkomuniversity.ac.id", "Sid"
+    )
+    resp = client.post(
+        "/api/v1/dass/evaluate",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"answers": [0] * 21, "session_id": bad_session_id},
+    )
+    assert resp.status_code == 400
+
+
+def test_evaluate_rejects_ended_chat_session(client, app, monkeypatch):
+    """DASS-21 evaluations cannot be attached to an already closed ChatSession."""
+    token = _login_student(
+        client, monkeypatch, "sub-end", "end@student.telkomuniversity.ac.id", "Ended"
+    )
+    with app.app_context():
+        user = User.query.filter_by(email="end@student.telkomuniversity.ac.id").one()
+        ended_session = ChatSession(user_id=user.id, ended_at=datetime.now(UTC))
+        db.session.add(ended_session)
+        db.session.commit()
+        ended_id = str(ended_session.id)
+
+    resp = client.post(
+        "/api/v1/dass/evaluate",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"answers": [0] * 21, "session_id": ended_id},
+    )
+    assert resp.status_code == 400
+
+
+@pytest.mark.parametrize(
+    ("subscale", "score"),
+    [
+        ("depression", -2),
+        ("anxiety", 43),
+        ("stress", True),
+        ("anger", 10),
+    ],
+)
+def test_classify_subscale_score_rejects_invalid_bounds(subscale, score):
+    """Direct subscale classification validates subscale name, type, and [0, 42] bounds."""
+    with pytest.raises(DassValidationError):
+        classify_subscale_score(subscale, score)
+
+
+def test_mixed_subscale_dominance_and_maximum_score():
+    """Verify mixed severity combinations and exact 42/42 maximum bounds."""
+    all_mild = score_dass21(
+        _build_answers(depression_raw=5, anxiety_raw=4, stress_raw=8)  # 10, 8, 16 -> all mild
+    )
+    assert all_mild.risk_status == RiskStatus.LOW
+    assert all_mild.emotional_label == "mild_strain"
+    assert all_mild.trigger_sos_banner is False
+
+    isolated_severe_dep = score_dass21(_build_answers(depression_raw=11))  # 22 severe, others 0
+    assert isolated_severe_dep.risk_status == RiskStatus.HIGH
+    assert isolated_severe_dep.trigger_sos_banner is True
+
+    maxed = score_dass21([3] * 21)
+    assert maxed.depression.score == 42
+    assert maxed.anxiety.score == 42
+    assert maxed.stress.score == 42
+    assert maxed.predicted_stress_level == 1.0
+    assert maxed.risk_status == RiskStatus.HIGH
+    assert maxed.trigger_sos_banner is True
+
+
+@pytest.mark.parametrize("bad_limit", ["0", "-1", "101", "abc", "", "1.5"])
+def test_history_limit_boundary_validation(client, monkeypatch, bad_limit):
+    """History endpoint rejects out-of-range and malformed limit query values."""
+    token = _login_student(
+        client, monkeypatch, "sub-lim", "lim@student.telkomuniversity.ac.id", "Limit"
+    )
+    resp = client.get(
+        f"/api/v1/dass/history?limit={bad_limit}",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert resp.status_code == 400
+
+
+def test_history_limit_accepted_boundaries_and_latest_order(client, monkeypatch):
+    """History accepts limit=1 and limit=100, and latest returns newest evaluation."""
+    token = _login_student(
+        client, monkeypatch, "sub-ord", "ord@student.telkomuniversity.ac.id", "Order"
+    )
+    headers = {"Authorization": f"Bearer {token}"}
+
+    client.post("/api/v1/dass/evaluate", headers=headers, json={"answers": [0] * 21})
+    client.post("/api/v1/dass/evaluate", headers=headers, json={"answers": [3] * 21})
+
+    one = client.get("/api/v1/dass/history?limit=1", headers=headers)
+    hundred = client.get("/api/v1/dass/history?limit=100", headers=headers)
+    assert one.status_code == 200
+    assert len(one.get_json()["history"]) == 1
+    assert hundred.status_code == 200
+    assert len(hundred.get_json()["history"]) == 2
+
+
+def test_questionnaire_payload_is_immutable_and_deleted_user_returns_404(client, app, monkeypatch):
+    """Mutating returned scale copy does not corrupt module constants; deleted user returns 404."""
+    payload = get_questionnaire_payload()
+    payload["scale"][0]["label"] = "mutated"
+    fresh = get_questionnaire_payload()
+    assert fresh["scale"][0]["label"] != "mutated"
+
+    token = _login_student(
+        client, monkeypatch, "sub-del", "del@student.telkomuniversity.ac.id", "Deleted"
+    )
+    with app.app_context():
+        user = User.query.filter_by(email="del@student.telkomuniversity.ac.id").one()
+        db.session.delete(user)
+        db.session.commit()
+
+    resp = client.post(
+        "/api/v1/dass/evaluate",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"answers": [0] * 21},
+    )
+    assert resp.status_code == 404

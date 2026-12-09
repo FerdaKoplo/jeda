@@ -26,7 +26,12 @@ def get_questions():
 @role_required("mahasiswa")
 def evaluate_dass():
     """Evaluate 21 DASS-21 responses, update student risk status, and store results."""
-    payload = request.get_json(silent=True) or {}
+    payload = request.get_json(silent=True)
+    if payload is None:
+        payload = {}
+    elif not isinstance(payload, dict):
+        return jsonify({"error": "Bad request", "message": "JSON object body is required."}), 400
+
     try:
         analysis, prediction, evaluation = record_dass_evaluation(
             user_id=get_current_user_id(),

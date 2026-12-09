@@ -163,7 +163,7 @@ class DassSessionNotFoundError(LookupError):
 def get_questionnaire_payload() -> dict:
     """Return the validated Indonesian DASS-21 items and answer scale."""
     return {
-        "scale": list(ANSWER_SCALE),
+        "scale": [dict(entry) for entry in ANSWER_SCALE],
         "questions": [
             {"number": item.number, "subscale": item.subscale, "text": item.text}
             for item in DASS21_ITEMS
@@ -191,6 +191,13 @@ def validate_answers(raw_answers: object) -> list[int]:
 
 def classify_subscale_score(subscale: Subscale, doubled_score: int) -> str:
     """Map a doubled DASS-21 subscale score to its clinical severity label."""
+    if subscale not in SUBSCALE_BANDS:
+        raise DassValidationError(f"Unsupported subscale: {subscale!r}.")
+    if isinstance(doubled_score, bool) or not isinstance(doubled_score, int):
+        raise DassValidationError("doubled_score must be an integer.")
+    if doubled_score < 0 or doubled_score > MAX_SUBSCALE_SCORE:
+        raise DassValidationError(f"doubled_score must be between 0 and {MAX_SUBSCALE_SCORE}.")
+
     for band in SUBSCALE_BANDS[subscale]:
         if band.max_score is None or doubled_score <= band.max_score:
             return band.label
@@ -250,30 +257,35 @@ def score_dass21(raw_answers: object) -> DassEvaluationResult:
 
 def _resolve_session_for_user(
     user_id: uuid.UUID,
-    session_id_raw: str | None,
+    session_id_raw: object,
 ) -> ChatSession:
-    """Fetch an existing user-owned session or create a new session when omitted."""
+    """Fetch an existing active user-owned session or create a new one when omitted."""
     if session_id_raw is None:
         session = ChatSession(user_id=user_id)
         db.session.add(session)
         db.session.flush()
         return session
 
+    if not isinstance(session_id_raw, str) or not session_id_raw.strip():
+        raise DassValidationError("session_id must be a valid UUID.")
+
     try:
-        session_uuid = uuid.UUID(str(session_id_raw))
+        session_uuid = uuid.UUID(session_id_raw.strip())
     except ValueError as exc:
         raise DassValidationError("session_id must be a valid UUID.") from exc
 
     session = ChatSession.query.filter_by(id=session_uuid, user_id=user_id).first()
     if session is None:
         raise DassSessionNotFoundError("Chat session not found.")
+    if session.ended_at is not None:
+        raise DassValidationError("Cannot attach evaluation to an ended chat session.")
     return session
 
 
 def record_dass_evaluation(
     user_id: uuid.UUID,
     raw_answers: object,
-    session_id_raw: str | None = None,
+    session_id_raw: object = None,
 ) -> tuple[DassAnalysis, StressPrediction, DassEvaluationResult]:
     """Score DASS-21 answers, persist analysis & prediction, and update user risk_status."""
     evaluation = score_dass21(raw_answers)
@@ -305,13 +317,13 @@ def record_dass_evaluation(
 
 def list_dass_history(user_id: uuid.UUID, limit: int = 20) -> list[DassAnalysis]:
     """Return DASS-21 evaluations for a student ordered newest first."""
-    if limit < 1 or limit > 100:
+    if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1 or limit > 100:
         raise DassValidationError("limit must be between 1 and 100.")
 
     return (
         DassAnalysis.query.join(ChatSession, DassAnalysis.session_id == ChatSession.id)
         .filter(ChatSession.user_id == user_id)
-        .order_by(DassAnalysis.created_at.desc())
+        .order_by(DassAnalysis.created_at.desc(), DassAnalysis.id.desc())
         .limit(limit)
         .all()
     )
