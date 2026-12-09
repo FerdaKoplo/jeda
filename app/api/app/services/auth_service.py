@@ -23,7 +23,7 @@ def verify_google_id_token(token: str) -> dict:
         raise ValueError("Google account email is not verified.")
     if not claims.get("sub") or not claims.get("email"):
         raise ValueError("Google token is missing required identity claims.")
-    return claims
+    return dict(claims)
 
 
 def issue_tokens(user: User) -> dict[str, str]:
