@@ -112,10 +112,11 @@ def test_send_message_rejects_invalid_media_type(client, monkeypatch, bad_media_
     voice_ok = client.post(
         f"/api/v1/chat/sessions/{session_id}/messages",
         headers=headers,
-        json={"content": "Aku capek banget kuliah", "media_type": "voice_transcript"},
+        json={"content": "Aku lagi overthinking berat", "media_type": "voice_transcript"},
     )
     assert voice_ok.status_code == 201
     assert voice_ok.get_json()["user_message"]["media_type"] == "voice_transcript"
+    assert voice_ok.get_json()["recommended_coping"] == "Grounding 5-4-3-2-1"
 
 
 def test_ended_session_rejects_messages_and_end_is_idempotent(client, monkeypatch):
@@ -319,6 +320,8 @@ def test_high_risk_user_sos_propagation_and_memory_helper(client, app, monkeypat
     base_prompt = load_shirley_system_prompt()
     assert "Shirley" in base_prompt
     assert "Telkom University Surabaya" in base_prompt
+    assert "Grounding 5-4-3-2-1" in base_prompt
+    assert "Cognitive Reframing" in base_prompt
 
     instruction = build_system_instruction(
         RiskStatus.HIGH,

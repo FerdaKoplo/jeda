@@ -62,6 +62,23 @@ ACADEMIC_KEYWORDS = (
     "proyek",
 )
 
+GROUNDING_KEYWORDS = (
+    "panik",
+    "overthinking",
+    "gemetar",
+    "deg-degan",
+    "pikiran kacau",
+)
+
+SLEEP_RELAX_KEYWORDS = (
+    "tidur",
+    "insomnia",
+    "begadang",
+    "ngantuk",
+    "lelah",
+    "capek",
+)
+
 SAFETY_SETTINGS: list[types.SafetySetting] = [
     types.SafetySetting(
         category=types.HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT,
@@ -99,8 +116,12 @@ def suggest_coping_technique(
     if crisis_detected or risk_status == RiskStatus.HIGH:
         return "Hubungi Konseling / SOS"
     lowered = text.lower()
+    if any(keyword in lowered for keyword in GROUNDING_KEYWORDS):
+        return "Grounding 5-4-3-2-1"
     if any(keyword in lowered for keyword in ACADEMIC_KEYWORDS):
         return "Pomodoro"
+    if any(keyword in lowered for keyword in SLEEP_RELAX_KEYWORDS):
+        return "Menu Relaksasi"
     return "Latihan Nafas"
 
 
@@ -174,7 +195,7 @@ class GeminiService:
 
         try:
             response = client.models.generate_content(
-                model=current_app.config.get("GEMINI_MODEL", "gemini-2.5-flash"),
+                model=current_app.config.get("GEMINI_MODEL", "gemini-3.5-flash-lite"),
                 contents=contents,
                 config=types.GenerateContentConfig(
                     system_instruction=system_instruction,
@@ -201,7 +222,7 @@ class GeminiService:
 
         try:
             result = client.models.embed_content(
-                model=current_app.config.get("GEMINI_EMBEDDING_MODEL", "text-embedding-004"),
+                model=current_app.config.get("GEMINI_EMBEDDING_MODEL", "gemini-embedding-001"),
                 contents=cleaned,
                 config=types.EmbedContentConfig(output_dimensionality=EMBEDDING_DIMENSION),
             )
