@@ -1,4 +1,4 @@
-"""Authentication service for Mahasiswa (Google SSO) and Spesialis (credentials)."""
+"""Authentication service for Mahasiswa (Google Auth) and Spesialis (credentials)."""
 
 import re
 

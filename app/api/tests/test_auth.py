@@ -1,4 +1,4 @@
-"""Unit tests for early authentication (Google SSO, specialist login, JWT, RBAC)."""
+"""Unit tests for early authentication (Google Auth, specialist login, JWT, RBAC)."""
 
 from flask import jsonify
 
@@ -47,7 +47,7 @@ def test_google_login_validation_and_error_paths(client, monkeypatch):
 
 
 def test_google_login_blocks_specialist_account(client, app, monkeypatch):
-    """Specialist accounts cannot sign in through student Google SSO."""
+    """Specialist accounts cannot sign in through student Google Auth."""
     with app.app_context():
         create_spesialis(
             email="konselor@telkomuniversity.ac.id",

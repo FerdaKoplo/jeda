@@ -1,4 +1,4 @@
-"""Authentication routes for Mahasiswa (Google SSO) and Spesialis."""
+"""Authentication routes for Mahasiswa (Google Auth) and Spesialis."""
 
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required

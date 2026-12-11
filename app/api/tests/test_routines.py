@@ -412,3 +412,73 @@ def test_december_month_filter_and_overnight_sleep_attribution(client, monkeypat
     apr22 = client.get("/api/v1/routines/summary?date=2026-04-22", headers=headers).get_json()
     assert apr22["sleep_minutes"] == 420
     assert apr22["sleep_adequate"] is True
+
+
+def test_manual_calendar_date_only_and_start_time_only_inputs(client, monkeypatch):
+    """Users can manually add calendar items with date-only, start_time-only, or personal/other categories."""
+    token = _login_student(
+        client, monkeypatch, "sub-man", "man@student.telkomuniversity.ac.id", "Manual"
+    )
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # 1. Date-only manual calendar entry
+    date_only = client.post(
+        "/api/v1/routines",
+        headers=headers,
+        json={
+            "category": "personal",
+            "title": "Rapat Organisasi Mahasiswa",
+            "date": "2026-04-25",
+        },
+    )
+    assert date_only.status_code == 201
+    assert date_only.get_json()["routine"]["category"] == "personal"
+
+    # 2. Start-time only (defaults end_time to +1h)
+    start_only = client.post(
+        "/api/v1/routines",
+        headers=headers,
+        json={
+            "category": "other",
+            "title": "Konsultasi Dosen Wali",
+            "start_time": "2026-04-25T14:00:00+00:00",
+        },
+    )
+    assert start_only.status_code == 201
+    r2 = start_only.get_json()["routine"]
+    assert r2["end_time"].startswith("2026-04-25T15:00:00")
+
+    summary = client.get("/api/v1/routines/summary?date=2026-04-25", headers=headers).get_json()
+    assert summary["total_routines"] == 2
+    assert summary["academic_count"] == 0
+
+    # 3. Sleep still requires explicit start_time & end_time; mixing date + start_time returns 400
+    assert (
+        client.post(
+            "/api/v1/routines",
+            headers=headers,
+            json={"category": "sleep", "title": "Tidur", "date": "2026-04-25"},
+        ).status_code
+        == 400
+    )
+    assert (
+        client.post(
+            "/api/v1/routines",
+            headers=headers,
+            json={"category": "sleep", "title": "Tidur", "start_time": "2026-04-25T22:00:00+00:00"},
+        ).status_code
+        == 400
+    )
+    assert (
+        client.post(
+            "/api/v1/routines",
+            headers=headers,
+            json={
+                "category": "personal",
+                "title": "Ambiguous",
+                "date": "2026-04-25",
+                "start_time": "2026-04-25T10:00:00+00:00",
+            },
+        ).status_code
+        == 400
+    )

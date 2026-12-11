@@ -7,11 +7,13 @@ from datetime import UTC, date, datetime, time, timedelta
 from ..extensions import db
 from ..models.routine import Routine, RoutineStatus
 
-VALID_CATEGORIES = {"academic", "sleep", "activity"}
+VALID_CATEGORIES = {"academic", "sleep", "activity", "personal", "other"}
 DEFAULT_COPING_BY_CATEGORY = {
     "academic": "Pomodoro",
     "sleep": "Latihan Nafas",
     "activity": "Latihan Nafas",
+    "personal": "Latihan Nafas",
+    "other": "Latihan Nafas",
 }
 ADEQUATE_SLEEP_MINUTES = 420  # 7 hours
 MAX_TITLE_LENGTH = 200
@@ -155,16 +157,45 @@ def list_routines_for_user(
     return query.order_by(Routine.start_time.asc(), Routine.id.asc()).all()
 
 
+def _resolve_create_window(payload: dict, category: str) -> tuple[datetime, datetime]:
+    """Resolve manual calendar start_time/end_time from explicit timestamps or date."""
+    has_start = payload.get("start_time") is not None
+    has_end = payload.get("end_time") is not None
+    has_date = payload.get("date") is not None
+
+    if has_date and (has_start or has_end):
+        raise RoutineValidationError("Provide either date or start_time/end_time, not both.")
+
+    if has_date:
+        if category == "sleep":
+            raise RoutineValidationError("sleep routines require explicit start_time and end_time.")
+        raw_date = payload.get("date")
+        if not isinstance(raw_date, str):
+            raise RoutineValidationError("date must use YYYY-MM-DD format.")
+        target = _parse_date_filter(raw_date)
+        start_time = datetime.combine(target, time.min, tzinfo=UTC)
+        end_time = datetime.combine(target, time.max.replace(microsecond=0), tzinfo=UTC)
+        return start_time, end_time
+
+    start_time = parse_iso_datetime(payload.get("start_time"), "start_time")
+    if has_end:
+        end_time = parse_iso_datetime(payload.get("end_time"), "end_time")
+    elif category == "sleep":
+        raise RoutineValidationError("sleep routines require explicit start_time and end_time.")
+    else:
+        end_time = start_time + timedelta(hours=1)
+
+    if end_time <= start_time:
+        raise RoutineValidationError("end_time must be after start_time.")
+    return start_time, end_time
+
+
 def create_routine_for_user(user_id: uuid.UUID, payload: dict) -> Routine:
-    """Validate payload and create a new routine item for the user."""
+    """Validate payload and create a new manual calendar or routine item for the user."""
     category = validate_category(payload.get("category"))
     title = _validate_title(payload.get("title"), required_message="title is required.")
     description = _validate_optional_text(payload.get("description"), "description")
-
-    start_time = parse_iso_datetime(payload.get("start_time"), "start_time")
-    end_time = parse_iso_datetime(payload.get("end_time"), "end_time")
-    if end_time <= start_time:
-        raise RoutineValidationError("end_time must be after start_time.")
+    start_time, end_time = _resolve_create_window(payload, category)
 
     status = RoutineStatus.PENDING
     if payload.get("status") is not None:
@@ -309,6 +340,7 @@ def build_daily_summary(user_id: uuid.UUID, date_filter: str | None = None) -> d
         "sleep_adequate": sleep_adequate,
         "sleep_message": sleep_message,
         "academic_count": academic_count,
+        "total_routines": len(routines),
         "recommended_coping": recommended_coping,
         "routines": [item.to_dict() for item in routines],
     }
