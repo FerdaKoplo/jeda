@@ -56,8 +56,8 @@ class User(BaseModel):
 
     routines = relationship("Routine", back_populates="user", cascade="all, delete-orphan")
     chat_sessions = relationship("ChatSession", back_populates="user", cascade="all, delete-orphan")
-    stress_predictions = relationship(
-        "StressPrediction", back_populates="user", cascade="all, delete-orphan"
+    stress_assessments = relationship(
+        "StressAssessment", back_populates="user", cascade="all, delete-orphan"
     )
     relaxation_logs = relationship(
         "RelaxationLog", back_populates="user", cascade="all, delete-orphan"

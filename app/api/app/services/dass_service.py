@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from ..extensions import db
-from ..models.assessment import DassAnalysis, StressPrediction
+from ..models.assessment import DassAnalysis, StressAssessment
 from ..models.chat import ChatSession
 from ..models.user import RiskStatus, User
 
@@ -58,7 +58,7 @@ class DassEvaluationResult:
     stress: SubscaleResult
     risk_status: RiskStatus
     emotional_label: str
-    predicted_stress_level: float
+    stress_index: float
     recommendation: str
     trigger_sos_banner: bool
 
@@ -241,7 +241,7 @@ def score_dass21(raw_answers: object) -> DassEvaluationResult:
 
     risk_status, emotional_label, trigger_sos = _derive_overall_risk(depression, anxiety, stress)
     peak_ratio = max(depression.score, anxiety.score, stress.score) / MAX_SUBSCALE_SCORE
-    predicted_stress_level = round(min(1.0, peak_ratio), 2)
+    stress_index = round(min(1.0, peak_ratio), 2)
 
     return DassEvaluationResult(
         depression=depression,
@@ -249,7 +249,7 @@ def score_dass21(raw_answers: object) -> DassEvaluationResult:
         stress=stress,
         risk_status=risk_status,
         emotional_label=emotional_label,
-        predicted_stress_level=predicted_stress_level,
+        stress_index=stress_index,
         recommendation=RISK_RECOMMENDATIONS[emotional_label],
         trigger_sos_banner=trigger_sos,
     )
@@ -286,8 +286,8 @@ def record_dass_evaluation(
     user_id: uuid.UUID,
     raw_answers: object,
     session_id_raw: object = None,
-) -> tuple[DassAnalysis, StressPrediction, DassEvaluationResult]:
-    """Score DASS-21 answers, persist analysis & prediction, and update user risk_status."""
+) -> tuple[DassAnalysis, StressAssessment, DassEvaluationResult]:
+    """Score DASS-21 answers, persist analysis & assessment, and update user risk_status."""
     evaluation = score_dass21(raw_answers)
 
     user = db.session.get(User, user_id)
@@ -302,17 +302,17 @@ def record_dass_evaluation(
         stress_score=evaluation.stress.score,
         emotional_label=evaluation.emotional_label,
     )
-    prediction = StressPrediction(
+    assessment = StressAssessment(
         user_id=user_id,
-        predicted_stress_level=evaluation.predicted_stress_level,
+        stress_index=evaluation.stress_index,
         recommendation=evaluation.recommendation,
     )
     user.risk_status = evaluation.risk_status
 
     db.session.add(analysis)
-    db.session.add(prediction)
+    db.session.add(assessment)
     db.session.commit()
-    return analysis, prediction, evaluation
+    return analysis, assessment, evaluation
 
 
 def list_dass_history(user_id: uuid.UUID, limit: int = 20) -> list[DassAnalysis]:

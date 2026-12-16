@@ -1,6 +1,6 @@
 """Database models package (ERD Tables III.3 - III.11)."""
 
-from .assessment import DassAnalysis, StressPrediction
+from .assessment import DassAnalysis, StressAssessment
 from .chat import ChatSession, MediaSource, Message, MessageEmbedding
 from .routine import Routine, RoutineStatus
 from .user import RiskStatus, User, UserRole
@@ -18,7 +18,7 @@ __all__ = [
     "RiskStatus",
     "Routine",
     "RoutineStatus",
-    "StressPrediction",
+    "StressAssessment",
     "User",
     "UserRole",
 ]

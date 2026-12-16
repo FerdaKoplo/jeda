@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 import pytest
 
 from app.extensions import db
-from app.models.assessment import DassAnalysis, StressPrediction
+from app.models.assessment import DassAnalysis, StressAssessment
 from app.models.chat import ChatSession
 from app.models.user import RiskStatus, User
 from app.services.auth_service import create_spesialis
@@ -126,7 +126,7 @@ def test_overall_risk_classification_and_sos_trigger():
     assert stable.risk_status == RiskStatus.LOW
     assert stable.emotional_label == "stable"
     assert stable.trigger_sos_banner is False
-    assert stable.predicted_stress_level == 0.0
+    assert stable.stress_index == 0.0
 
     mild = score_dass21(_build_answers(depression_raw=5))  # 10 -> mild
     assert mild.risk_status == RiskStatus.LOW
@@ -142,7 +142,7 @@ def test_overall_risk_classification_and_sos_trigger():
     assert high.risk_status == RiskStatus.HIGH
     assert high.emotional_label == "distressed"
     assert high.trigger_sos_banner is True
-    assert high.predicted_stress_level == round(16 / 42, 2)
+    assert high.stress_index == round(16 / 42, 2)
 
 
 def test_dass_endpoints_require_mahasiswa_role(client, app):
@@ -202,13 +202,14 @@ def test_dass_evaluate_history_latest_and_session_isolation(client, app, monkeyp
         "stress": {"score": 20, "severity": "moderate"},
     }
     assert eval_body["risk_status"] == "high"
+    assert eval_body["stress_index"] == round(28 / 42, 2)
     assert eval_body["trigger_sos_banner"] is True
 
     with app.app_context():
         user_a = User.query.filter_by(email="a@student.telkomuniversity.ac.id").one()
         assert user_a.risk_status == RiskStatus.HIGH
         assert DassAnalysis.query.count() == 1
-        assert StressPrediction.query.count() == 1
+        assert StressAssessment.query.count() == 1
         session_a = ChatSession.query.filter_by(user_id=user_a.id).one()
         session_a_id = str(session_a.id)
 
@@ -329,7 +330,7 @@ def test_mixed_subscale_dominance_and_maximum_score():
     assert maxed.depression.score == 42
     assert maxed.anxiety.score == 42
     assert maxed.stress.score == 42
-    assert maxed.predicted_stress_level == 1.0
+    assert maxed.stress_index == 1.0
     assert maxed.risk_status == RiskStatus.HIGH
     assert maxed.trigger_sos_banner is True
 

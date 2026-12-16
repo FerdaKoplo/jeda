@@ -44,16 +44,16 @@ class DassAnalysis(BaseModel):
         }
 
 
-class StressPrediction(BaseModel):
-    """AI stress prediction probability and coping recommendation per user."""
+class StressAssessment(BaseModel):
+    """Rule-based DASS-21 stress index and coping recommendation per user."""
 
-    __tablename__ = "stress_predictions"
+    __tablename__ = "stress_assessments"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(
         Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
-    predicted_stress_level: Mapped[float] = mapped_column(Float, nullable=False)
+    stress_index: Mapped[float] = mapped_column(Float, nullable=False)
     recommendation: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
@@ -62,4 +62,4 @@ class StressPrediction(BaseModel):
         server_default=func.now(),
     )
 
-    user = relationship("User", back_populates="stress_predictions")
+    user = relationship("User", back_populates="stress_assessments")

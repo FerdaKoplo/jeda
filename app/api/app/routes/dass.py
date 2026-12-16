@@ -33,7 +33,7 @@ def evaluate_dass():
         return jsonify({"error": "Bad request", "message": "JSON object body is required."}), 400
 
     try:
-        analysis, prediction, evaluation = record_dass_evaluation(
+        analysis, assessment, evaluation = record_dass_evaluation(
             user_id=get_current_user_id(),
             raw_answers=payload.get("answers"),
             session_id_raw=payload.get("session_id"),
@@ -61,7 +61,7 @@ def evaluate_dass():
                 },
             },
             "risk_status": evaluation.risk_status.value,
-            "predicted_stress_level": prediction.predicted_stress_level,
+            "stress_index": assessment.stress_index,
             "recommendation": evaluation.recommendation,
             "trigger_sos_banner": evaluation.trigger_sos_banner,
         }
