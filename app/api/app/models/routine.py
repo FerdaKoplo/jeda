@@ -1,5 +1,3 @@
-"""Routine / Agenda model matching ERD Table III.4 (routines)."""
-
 import enum
 import uuid
 from datetime import datetime
@@ -11,8 +9,6 @@ from ..extensions import BaseModel
 
 
 class RoutineStatus(str, enum.Enum):
-    """Completion states for an agenda or routine item."""
-
     PENDING = "pending"
     IN_PROGRESS = "in_progress"
     COMPLETED = "completed"
@@ -20,8 +16,6 @@ class RoutineStatus(str, enum.Enum):
 
 
 class Routine(BaseModel):
-    """Academic agenda, sleep log, or activity routine with coping recommendation."""
-
     __tablename__ = "routines"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
@@ -48,7 +42,6 @@ class Routine(BaseModel):
     user = relationship("User", back_populates="routines")
 
     def to_dict(self) -> dict:
-        """Serialize routine item."""
         return {
             "id": str(self.id),
             "user_id": str(self.user_id),

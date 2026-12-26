@@ -1,5 +1,3 @@
-"""Service layer for academic agenda, sleep logs, and coping routine management."""
-
 import re
 import uuid
 from datetime import UTC, date, datetime, time, timedelta
@@ -15,7 +13,7 @@ DEFAULT_COPING_BY_CATEGORY = {
     "personal": "Latihan Nafas",
     "other": "Latihan Nafas",
 }
-ADEQUATE_SLEEP_MINUTES = 420  # 7 hours
+ADEQUATE_SLEEP_MINUTES = 420
 MAX_TITLE_LENGTH = 200
 MAX_COPING_LENGTH = 120
 DATE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -23,18 +21,16 @@ MONTH_PATTERN = re.compile(r"^\d{4}-\d{2}$")
 
 
 class RoutineValidationError(ValueError):
-    """Raised when routine input fields fail validation."""
+    pass
 
 
 def _ensure_utc(dt: datetime) -> datetime:
-    """Normalize naive datetimes (e.g. from SQLite) to UTC-aware datetimes."""
     if dt.tzinfo is None:
         return dt.replace(tzinfo=UTC)
     return dt.astimezone(UTC)
 
 
 def parse_iso_datetime(value: object, field_name: str) -> datetime:
-    """Parse an ISO-8601 timestamp string and normalize it to UTC."""
     if not isinstance(value, str) or not value.strip():
         raise RoutineValidationError(f"{field_name} must be a valid ISO-8601 datetime.")
     try:
@@ -46,7 +42,6 @@ def parse_iso_datetime(value: object, field_name: str) -> datetime:
 
 
 def _parse_date_filter(date_filter: str) -> date:
-    """Strictly validate a YYYY-MM-DD calendar date string."""
     cleaned = date_filter.strip()
     if not DATE_PATTERN.fullmatch(cleaned):
         raise RoutineValidationError("date must use YYYY-MM-DD format.")
@@ -57,7 +52,6 @@ def _parse_date_filter(date_filter: str) -> date:
 
 
 def _parse_month_filter(month_filter: str) -> tuple[datetime, datetime]:
-    """Strictly validate a YYYY-MM calendar month string and return UTC bounds."""
     cleaned = month_filter.strip()
     if not MONTH_PATTERN.fullmatch(cleaned):
         raise RoutineValidationError("month must use YYYY-MM format.")
@@ -77,7 +71,6 @@ def _parse_month_filter(month_filter: str) -> tuple[datetime, datetime]:
 
 
 def validate_category(category: object) -> str:
-    """Validate and normalize routine category."""
     if not isinstance(category, str):
         allowed = ", ".join(sorted(VALID_CATEGORIES))
         raise RoutineValidationError(f"category must be one of: {allowed}.")
@@ -89,7 +82,6 @@ def validate_category(category: object) -> str:
 
 
 def validate_status(status_raw: object) -> RoutineStatus:
-    """Validate and convert raw status string into RoutineStatus."""
     if not isinstance(status_raw, str):
         allowed = ", ".join(item.value for item in RoutineStatus)
         raise RoutineValidationError(f"status must be one of: {allowed}.")
@@ -101,7 +93,6 @@ def validate_status(status_raw: object) -> RoutineStatus:
 
 
 def _validate_title(raw_title: object, *, required_message: str) -> str:
-    """Validate a non-empty string title within column length limits."""
     if not isinstance(raw_title, str) or not raw_title.strip():
         raise RoutineValidationError(required_message)
     cleaned = raw_title.strip()
@@ -113,7 +104,6 @@ def _validate_title(raw_title: object, *, required_message: str) -> str:
 def _validate_optional_text(
     value: object, field_name: str, max_len: int | None = None
 ) -> str | None:
-    """Validate an optional string field (None or stripped string)."""
     if value is None:
         return None
     if not isinstance(value, str):
@@ -133,7 +123,6 @@ def list_routines_for_user(
     category: str | None = None,
     status: str | None = None,
 ) -> list[Routine]:
-    """Return routines belonging to a user with optional calendar/status filters."""
     if date_filter is not None and month_filter is not None:
         raise RoutineValidationError("Provide either date or month filter, not both.")
 
@@ -158,7 +147,6 @@ def list_routines_for_user(
 
 
 def _resolve_create_window(payload: dict, category: str) -> tuple[datetime, datetime]:
-    """Resolve manual calendar start_time/end_time from explicit timestamps or date."""
     has_start = payload.get("start_time") is not None
     has_end = payload.get("end_time") is not None
     has_date = payload.get("date") is not None
@@ -191,7 +179,6 @@ def _resolve_create_window(payload: dict, category: str) -> tuple[datetime, date
 
 
 def create_routine_for_user(user_id: uuid.UUID, payload: dict) -> Routine:
-    """Validate payload and create a new manual calendar or routine item for the user."""
     category = validate_category(payload.get("category"))
     title = _validate_title(payload.get("title"), required_message="title is required.")
     description = _validate_optional_text(payload.get("description"), "description")
@@ -224,7 +211,6 @@ def create_routine_for_user(user_id: uuid.UUID, payload: dict) -> Routine:
 
 
 def get_routine_for_user(user_id: uuid.UUID, routine_id: uuid.UUID) -> Routine | None:
-    """Fetch a single routine owned by the given user."""
     return Routine.query.filter_by(id=routine_id, user_id=user_id).first()
 
 
@@ -233,7 +219,6 @@ def update_routine_for_user(
     routine_id: uuid.UUID,
     payload: dict,
 ) -> Routine | None:
-    """Update allowed fields on a user's routine."""
     routine = get_routine_for_user(user_id, routine_id)
     if routine is None:
         return None
@@ -286,7 +271,6 @@ def update_routine_for_user(
 
 
 def delete_routine_for_user(user_id: uuid.UUID, routine_id: uuid.UUID) -> bool:
-    """Delete a routine owned by the given user."""
     routine = get_routine_for_user(user_id, routine_id)
     if routine is None:
         return False
@@ -297,7 +281,6 @@ def delete_routine_for_user(user_id: uuid.UUID, routine_id: uuid.UUID) -> bool:
 
 
 def build_daily_summary(user_id: uuid.UUID, date_filter: str | None = None) -> dict:
-    """Build the daily agenda detail summary including sleep indicator and coping actions."""
     target = (
         _parse_date_filter(date_filter) if date_filter is not None else datetime.now(UTC).date()
     )
@@ -312,7 +295,6 @@ def build_daily_summary(user_id: uuid.UUID, date_filter: str | None = None) -> d
     for item in routines:
         item_start = _ensure_utc(item.start_time)
         item_end = _ensure_utc(item.end_time)
-        # Attribute sleep duration to the morning/date when the sleep session ended.
         if item.category == "sleep" and day_start <= item_end < day_end:
             duration = int((item_end - item_start).total_seconds() // 60)
             sleep_minutes += max(0, duration)

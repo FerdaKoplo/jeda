@@ -1,5 +1,3 @@
-"""Tests for Shirley AI Companion, Gemini service, pgvector memory, and chat routes."""
-
 from types import SimpleNamespace
 
 import pytest
@@ -40,7 +38,6 @@ def _create_session(client, headers: dict[str, str]) -> str:
 
 
 def test_chat_endpoints_require_mahasiswa_role(client, app):
-    """Unauthenticated and specialist users cannot access student chat endpoints."""
     assert client.get("/api/v1/chat/sessions").status_code == 401
     assert client.post("/api/v1/chat/sessions").status_code == 401
 
@@ -61,7 +58,6 @@ def test_chat_endpoints_require_mahasiswa_role(client, app):
 
 @pytest.mark.parametrize("bad_body", [[], "raw-text", 123, True])
 def test_send_message_rejects_non_object_json_body(client, monkeypatch, bad_body):
-    """Non-object JSON bodies return 400 cleanly."""
     token = _login_student(
         client, monkeypatch, "sub-cbody", "cbody@student.telkomuniversity.ac.id", "CBody"
     )
@@ -78,7 +74,6 @@ def test_send_message_rejects_non_object_json_body(client, monkeypatch, bad_body
 
 @pytest.mark.parametrize("bad_content", [None, "", "   ", 123, True, ["hi"], "a" * 4001])
 def test_send_message_rejects_invalid_content(client, monkeypatch, bad_content):
-    """Blank, non-string, and >4000 char message content is rejected with 400."""
     token = _login_student(
         client, monkeypatch, "sub-ccontent", "ccontent@student.telkomuniversity.ac.id", "CContent"
     )
@@ -95,7 +90,6 @@ def test_send_message_rejects_invalid_content(client, monkeypatch, bad_content):
 
 @pytest.mark.parametrize("bad_media_type", ["", "   ", "audio", 123, True])
 def test_send_message_rejects_invalid_media_type(client, monkeypatch, bad_media_type):
-    """Invalid media_type values return 400; valid text and voice_transcript succeed."""
     token = _login_student(
         client, monkeypatch, "sub-cmedia", "cmedia@student.telkomuniversity.ac.id", "CMedia"
     )
@@ -120,7 +114,6 @@ def test_send_message_rejects_invalid_media_type(client, monkeypatch, bad_media_
 
 
 def test_ended_session_rejects_messages_and_end_is_idempotent(client, monkeypatch):
-    """Closing a session blocks future messages while preserving original ended_at."""
     token = _login_student(
         client, monkeypatch, "sub-cend", "cend@student.telkomuniversity.ac.id", "CEnd"
     )
@@ -145,7 +138,6 @@ def test_ended_session_rejects_messages_and_end_is_idempotent(client, monkeypatc
 
 
 def test_chat_cross_user_isolation(client, monkeypatch):
-    """Students cannot read, message, or close another student's chat session."""
     token_a = _login_student(
         client, monkeypatch, "sub-ca", "ca@student.telkomuniversity.ac.id", "Student CA"
     )
@@ -174,14 +166,12 @@ def test_chat_cross_user_isolation(client, monkeypatch):
 
 
 def test_gemini_offline_error_and_empty_response_fallbacks(client, app, monkeypatch):
-    """Missing key, SDK errors, and empty replies degrade gracefully without 500."""
     token = _login_student(
         client, monkeypatch, "sub-cfall", "cfall@student.telkomuniversity.ac.id", "Fallback"
     )
     headers = {"Authorization": f"Bearer {token}"}
     session_id = _create_session(client, headers)
 
-    # 1. Missing GEMINI_API_KEY
     no_key = client.post(
         f"/api/v1/chat/sessions/{session_id}/messages",
         headers=headers,
@@ -190,7 +180,6 @@ def test_gemini_offline_error_and_empty_response_fallbacks(client, app, monkeypa
     assert no_key.status_code == 201
     assert no_key.get_json()["shirley_message"]["content"] == OFFLINE_FALLBACK_REPLY
 
-    # 2. SDK raises an exception
     class _BrokenModels:
         def generate_content(self, **_kwargs):
             raise RuntimeError("Upstream timeout")
@@ -213,7 +202,6 @@ def test_gemini_offline_error_and_empty_response_fallbacks(client, app, monkeypa
     assert body["shirley_message"]["content"] == OFFLINE_FALLBACK_REPLY
     assert body["recommended_coping"] == "Pomodoro"
 
-    # 3. Empty/blocked text response from SDK
     service = GeminiService()
     monkeypatch.setattr(
         "app.services.gemini_service.genai.Client",
@@ -226,7 +214,6 @@ def test_gemini_offline_error_and_empty_response_fallbacks(client, app, monkeypa
 
 
 def test_gemini_prompt_injection_and_embedding_persistence(client, app, monkeypatch):
-    """Verify Shirley passes history, risk_status, memories, temperature=0.7, and stores embeddings."""
     captured: dict = {}
 
     class _FakeModels:
@@ -251,7 +238,6 @@ def test_gemini_prompt_injection_and_embedding_persistence(client, app, monkeypa
     headers = {"Authorization": f"Bearer {token}"}
     session_id = _create_session(client, headers)
 
-    # First turn
     first = client.post(
         f"/api/v1/chat/sessions/{session_id}/messages",
         headers=headers,
@@ -263,14 +249,13 @@ def test_gemini_prompt_injection_and_embedding_persistence(client, app, monkeypa
     assert captured["config"].top_p == 0.95
     assert "Status risiko DASS-21 pengguna saat ini: low." in captured["config"].system_instruction
 
-    # Second turn should include first conversation turns in history
     second = client.post(
         f"/api/v1/chat/sessions/{session_id}/messages",
         headers=headers,
         json={"content": "Makasih Shirley"},
     )
     assert second.status_code == 201
-    assert len(captured["contents"]) == 3  # 1 prior user + 1 prior shirley + 1 current user
+    assert len(captured["contents"]) == 3
 
     with app.app_context():
         assert Message.query.count() == 4
@@ -287,7 +272,6 @@ def test_gemini_prompt_injection_and_embedding_persistence(client, app, monkeypa
     ],
 )
 def test_crisis_detection_triggers_sos_without_calling_llm(client, app, monkeypatch, crisis_text):
-    """Crisis phrases immediately return crisis guidance and trigger SOS banner."""
     assert detect_crisis_signal(crisis_text) is True
 
     def _fail_if_called(*_args, **_kwargs):
@@ -316,7 +300,6 @@ def test_crisis_detection_triggers_sos_without_calling_llm(client, app, monkeypa
 
 
 def test_high_risk_user_sos_propagation_and_memory_helper(client, app, monkeypatch):
-    """High-risk users get SOS banner even on calm messages; memories enrich system instruction."""
     base_prompt = load_shirley_system_prompt()
     assert "Shirley" in base_prompt
     assert "Telkom University Surabaya" in base_prompt
@@ -353,14 +336,12 @@ def test_high_risk_user_sos_propagation_and_memory_helper(client, app, monkeypat
 
 
 def test_chat_pagination_limits_max_length_and_deleted_user(client, app, monkeypatch):
-    """Verify exact 4000-char content boundary, limit bounds, and deleted-user 404."""
     token = _login_student(
         client, monkeypatch, "sub-clim", "clim@student.telkomuniversity.ac.id", "ChatLimit"
     )
     headers = {"Authorization": f"Bearer {token}"}
     session_id = _create_session(client, headers)
 
-    # Exact 4000-char message succeeds
     exact_max = client.post(
         f"/api/v1/chat/sessions/{session_id}/messages",
         headers=headers,
@@ -387,7 +368,6 @@ def test_chat_pagination_limits_max_length_and_deleted_user(client, app, monkeyp
     assert msgs.status_code == 200
     assert len(msgs.get_json()["messages"]) == 1
 
-    # Deleted user JWT cleanly returns 404
     with app.app_context():
         user = User.query.filter_by(email="clim@student.telkomuniversity.ac.id").one()
         db.session.delete(user)

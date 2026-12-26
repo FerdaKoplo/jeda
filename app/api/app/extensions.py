@@ -1,5 +1,3 @@
-"""Flask extension instances."""
-
 from typing import TYPE_CHECKING
 
 from flask_cors import CORS
@@ -19,8 +17,6 @@ if TYPE_CHECKING:
     from sqlalchemy.orm import DeclarativeBase
 
     class BaseModel(DeclarativeBase):
-        """Typed model base for static type checkers."""
-
         query: ClassVar[Query]
 else:
     BaseModel = db.Model

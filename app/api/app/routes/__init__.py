@@ -1,5 +1,3 @@
-"""Blueprint registration for JEDA API v1."""
-
 from flask import Flask
 
 from .auth import auth_bp
@@ -13,7 +11,6 @@ from .specialist import specialist_bp
 
 
 def register_blueprints(app: Flask) -> None:
-    """Register API v1 blueprints."""
     prefix = "/api/v1"
     app.register_blueprint(health_bp, url_prefix=prefix)
     app.register_blueprint(auth_bp, url_prefix=f"{prefix}/auth")

@@ -1,5 +1,3 @@
-"""Service layer for Specialist dashboard statistics, triage, and CSV reporting."""
-
 import csv
 import io
 import uuid
@@ -18,17 +16,15 @@ CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 
 
 class SpecialistValidationError(ValueError):
-    """Raised when specialist query parameters or update payloads fail validation."""
+    pass
 
 
 class SpecialistNotFoundError(LookupError):
-    """Raised when a requested emergency log does not exist."""
+    pass
 
 
 @dataclass(frozen=True)
 class StudentMonitoringSummary:
-    """Enriched student monitoring snapshot for specialist dashboard and CSV export."""
-
     user: User
     latest_dass: DassAnalysis | None
     latest_assessment: StressAssessment | None
@@ -37,14 +33,12 @@ class StudentMonitoringSummary:
 
 
 def _validate_limit(limit: object) -> int:
-    """Validate non-boolean integer pagination limit within [1, 100]."""
     if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1 or limit > 100:
         raise SpecialistValidationError("limit must be between 1 and 100.")
     return limit
 
 
 def _validate_risk_status(raw_risk: object) -> RiskStatus:
-    """Validate risk_status filter ('low', 'moderate', or 'high')."""
     if not isinstance(raw_risk, str) or not raw_risk.strip():
         allowed = ", ".join(item.value for item in RiskStatus)
         raise SpecialistValidationError(f"risk_status must be one of: {allowed}.")
@@ -56,7 +50,6 @@ def _validate_risk_status(raw_risk: object) -> RiskStatus:
 
 
 def _validate_emergency_status(raw_status: object) -> EmergencyStatus:
-    """Validate emergency status ('pending' or 'resolved')."""
     if not isinstance(raw_status, str) or not raw_status.strip():
         allowed = ", ".join(item.value for item in EmergencyStatus)
         raise SpecialistValidationError(f"status must be one of: {allowed}.")
@@ -68,7 +61,6 @@ def _validate_emergency_status(raw_status: object) -> EmergencyStatus:
 
 
 def _validate_specialist_note(raw_note: object) -> str | None:
-    """Validate optional follow-up note (`None` to clear, or 1..2000 trimmed chars)."""
     if raw_note is None:
         return None
     if not isinstance(raw_note, str):
@@ -84,7 +76,6 @@ def _validate_specialist_note(raw_note: object) -> str | None:
 
 
 def _risk_priority_order():
-    """Sort high-risk students first, then moderate, then low."""
     return case(
         (User.risk_status == RiskStatus.HIGH, 0),
         (User.risk_status == RiskStatus.MODERATE, 1),
@@ -93,7 +84,6 @@ def _risk_priority_order():
 
 
 def _enrich_students(students: list[User]) -> list[StudentMonitoringSummary]:
-    """Batch-load latest DASS-21 analysis, stress index, and SOS counts without N+1 queries."""
     if not students:
         return []
 
@@ -146,7 +136,6 @@ def _enrich_students(students: list[User]) -> list[StudentMonitoringSummary]:
 
 
 def _serialize_student_summary(summary: StudentMonitoringSummary) -> dict:
-    """Serialize student monitoring summary cleanly for specialist endpoints."""
     latest_dass = summary.latest_dass
     latest_assessment = summary.latest_assessment
     return {
@@ -163,7 +152,6 @@ def _serialize_student_summary(summary: StudentMonitoringSummary) -> dict:
 
 
 def _serialize_emergency_with_student(log: EmergencyLog, student: User) -> dict:
-    """Serialize an emergency incident together with non-sensitive student info."""
     data = log.to_dict()
     data["student"] = {
         "id": str(student.id),
@@ -175,7 +163,6 @@ def _serialize_emergency_with_student(log: EmergencyLog, student: User) -> dict:
 
 
 def _sanitize_csv_cell(value: object) -> str:
-    """Prevent spreadsheet formula injection while stringifying CSV field values."""
     if value is None:
         return ""
     text = str(value)
@@ -185,7 +172,6 @@ def _sanitize_csv_cell(value: object) -> str:
 
 
 def get_specialist_stats() -> dict:
-    """Return anonymized aggregate mental-health statistics across all mahasiswa accounts."""
     risk_distribution = {status.value: 0 for status in RiskStatus}
     student_counts = (
         db.session.query(User.risk_status, func.count(User.id))
@@ -260,7 +246,6 @@ def list_students_for_specialist(
     risk_status: str | None = None,
     limit: int = 20,
 ) -> list[dict]:
-    """List mahasiswa accounts sorted highest-risk first with latest DASS-21 metrics."""
     bounded = _validate_limit(limit)
     query = User.query.filter(User.role == UserRole.MAHASISWA)
 
@@ -280,7 +265,6 @@ def list_emergencies_for_specialist(
     status: str | None = None,
     limit: int = 20,
 ) -> list[dict]:
-    """List SOS / Panic Button incidents across students ordered newest first."""
     bounded = _validate_limit(limit)
     query = db.session.query(EmergencyLog, User).join(User, EmergencyLog.user_id == User.id)
 
@@ -296,7 +280,6 @@ def list_emergencies_for_specialist(
 
 
 def update_emergency_for_specialist(log_id: uuid.UUID, payload: dict) -> dict:
-    """Update an emergency log's status and/or specialist follow-up note."""
     row = (
         db.session.query(EmergencyLog, User)
         .join(User, EmergencyLog.user_id == User.id)
@@ -323,7 +306,6 @@ def update_emergency_for_specialist(log_id: uuid.UUID, payload: dict) -> dict:
 
 
 def export_mental_health_report_csv(risk_status: str | None = None) -> str:
-    """Generate a UTF-8 CSV recapitulation report of mahasiswa DASS-21 & SOS status."""
     query = User.query.filter(User.role == UserRole.MAHASISWA)
     if risk_status is not None:
         query = query.filter(User.risk_status == _validate_risk_status(risk_status))

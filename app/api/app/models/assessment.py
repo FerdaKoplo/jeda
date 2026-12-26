@@ -1,5 +1,3 @@
-"""Assessment models matching ERD Tables III.8 - III.9."""
-
 import uuid
 from datetime import UTC, datetime
 
@@ -10,8 +8,6 @@ from ..extensions import BaseModel
 
 
 class DassAnalysis(BaseModel):
-    """Recorded DASS-21 subscale scores and sentiment label for a chat session."""
-
     __tablename__ = "dass_analysis"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
@@ -32,7 +28,6 @@ class DassAnalysis(BaseModel):
     session = relationship("ChatSession", back_populates="dass_analyses")
 
     def to_dict(self) -> dict:
-        """Serialize DASS-21 analysis record."""
         return {
             "id": str(self.id),
             "session_id": str(self.session_id),
@@ -45,8 +40,6 @@ class DassAnalysis(BaseModel):
 
 
 class StressAssessment(BaseModel):
-    """Rule-based DASS-21 stress index and coping recommendation per user."""
-
     __tablename__ = "stress_assessments"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)

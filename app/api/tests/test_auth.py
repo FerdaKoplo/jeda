@@ -1,5 +1,3 @@
-"""Unit tests for early authentication (Google Auth, specialist login, JWT, RBAC)."""
-
 from flask import jsonify
 
 from app.models.user import User, UserRole
@@ -8,7 +6,6 @@ from app.utils import role_required
 
 
 def test_google_login_registers_and_reuses_mahasiswa(client, app, monkeypatch):
-    """First Google login creates a mahasiswa account; second login reuses it."""
     monkeypatch.setattr(
         "app.services.auth_service.verify_google_id_token",
         lambda _token: {
@@ -34,7 +31,6 @@ def test_google_login_registers_and_reuses_mahasiswa(client, app, monkeypatch):
 
 
 def test_google_login_validation_and_error_paths(client, monkeypatch):
-    """Missing or invalid Google tokens return 400 and 401 respectively."""
     missing = client.post("/api/v1/auth/google", json={})
     assert missing.status_code == 400
 
@@ -47,7 +43,6 @@ def test_google_login_validation_and_error_paths(client, monkeypatch):
 
 
 def test_google_login_blocks_specialist_account(client, app, monkeypatch):
-    """Specialist accounts cannot sign in through student Google Auth."""
     with app.app_context():
         create_spesialis(
             email="konselor@telkomuniversity.ac.id",
@@ -70,7 +65,6 @@ def test_google_login_blocks_specialist_account(client, app, monkeypatch):
 
 
 def test_specialist_login_and_me_and_refresh(client, app):
-    """Specialist login issues access/refresh tokens that work on /me and /refresh."""
     with app.app_context():
         create_spesialis(
             email="psikolog@telkomuniversity.ac.id",
@@ -114,8 +108,6 @@ def test_specialist_login_and_me_and_refresh(client, app):
 
 
 def test_role_required_enforces_role_access(app, client, monkeypatch):
-    """@role_required permits matching role and rejects other roles with 403."""
-
     @app.get("/_test/specialist-only")
     @role_required("spesialis")
     def _specialist_only():

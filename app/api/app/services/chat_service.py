@@ -1,5 +1,3 @@
-"""Chat session and Shirley conversational interaction service."""
-
 import contextlib
 import uuid
 from datetime import UTC, datetime
@@ -22,22 +20,20 @@ gemini_service = GeminiService()
 
 
 class ChatValidationError(ValueError):
-    """Raised when chat input fields or query parameters fail validation."""
+    pass
 
 
 class ChatNotFoundError(LookupError):
-    """Raised when a requested chat session or user does not exist."""
+    pass
 
 
 def _validate_limit(limit: object, *, max_limit: int) -> int:
-    """Validate bounded integer pagination limits."""
     if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1 or limit > max_limit:
         raise ChatValidationError(f"limit must be between 1 and {max_limit}.")
     return limit
 
 
 def _validate_message_content(raw_content: object) -> str:
-    """Validate non-empty string message content within maximum length."""
     if not isinstance(raw_content, str) or not raw_content.strip():
         raise ChatValidationError("content is required.")
     cleaned = raw_content.strip()
@@ -47,7 +43,6 @@ def _validate_message_content(raw_content: object) -> str:
 
 
 def _validate_media_type(raw_media_type: object) -> MediaSource:
-    """Validate optional media_type ('text' or 'voice_transcript')."""
     if raw_media_type is None:
         return MediaSource.TEXT
     if not isinstance(raw_media_type, str) or not raw_media_type.strip():
@@ -61,7 +56,6 @@ def _validate_media_type(raw_media_type: object) -> MediaSource:
 
 
 def list_sessions_for_user(user_id: uuid.UUID, limit: int = 20) -> list[ChatSession]:
-    """Return chat sessions owned by the student ordered newest first."""
     bounded = _validate_limit(limit, max_limit=100)
     return (
         ChatSession.query.filter_by(user_id=user_id)
@@ -72,7 +66,6 @@ def list_sessions_for_user(user_id: uuid.UUID, limit: int = 20) -> list[ChatSess
 
 
 def create_session_for_user(user_id: uuid.UUID) -> ChatSession:
-    """Create a new chat session for an existing student."""
     user = db.session.get(User, user_id)
     if user is None:
         raise ChatNotFoundError("User not found.")
@@ -84,7 +77,6 @@ def create_session_for_user(user_id: uuid.UUID) -> ChatSession:
 
 
 def get_session_for_user(user_id: uuid.UUID, session_id: uuid.UUID) -> ChatSession:
-    """Fetch a chat session owned by the student or raise ChatNotFoundError."""
     session = ChatSession.query.filter_by(id=session_id, user_id=user_id).first()
     if session is None:
         raise ChatNotFoundError("Chat session not found.")
@@ -92,7 +84,6 @@ def get_session_for_user(user_id: uuid.UUID, session_id: uuid.UUID) -> ChatSessi
 
 
 def end_session_for_user(user_id: uuid.UUID, session_id: uuid.UUID) -> ChatSession:
-    """Idempotently mark a student's chat session as ended."""
     session = get_session_for_user(user_id, session_id)
     if session.ended_at is None:
         session.ended_at = datetime.now(UTC)
@@ -105,7 +96,6 @@ def list_messages_for_session(
     session_id: uuid.UUID,
     limit: int = 50,
 ) -> list[Message]:
-    """List chronological messages inside an owned chat session."""
     bounded = _validate_limit(limit, max_limit=200)
     session = get_session_for_user(user_id, session_id)
     return (
@@ -117,7 +107,6 @@ def list_messages_for_session(
 
 
 def _fetch_recent_history(session_id: uuid.UUID) -> list[dict[str, str]]:
-    """Return the latest turns in chronological order for prompt context."""
     rows = (
         Message.query.filter_by(session_id=session_id)
         .order_by(Message.created_at.desc(), Message.id.desc())
@@ -134,7 +123,6 @@ def _retrieve_and_store_memory(
     user_message_id: uuid.UUID,
     content: str,
 ) -> list[str]:
-    """Best-effort pgvector memory lookup and embedding persistence."""
     vector = gemini_service.embed_text(content)
     if vector is None:
         return []
@@ -162,7 +150,6 @@ def send_message_to_shirley(
     session_id: uuid.UUID,
     payload: dict,
 ) -> dict:
-    """Persist a user message, retrieve semantic memory, generate Shirley's reply, and log it."""
     user = db.session.get(User, user_id)
     if user is None:
         raise ChatNotFoundError("User not found.")
@@ -229,7 +216,6 @@ def send_message_to_shirley(
 
 
 def serialize_session(session: ChatSession) -> dict:
-    """Serialize ChatSession entity into JSON-friendly dict."""
     return {
         "id": str(session.id),
         "user_id": str(session.user_id),

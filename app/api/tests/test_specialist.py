@@ -1,5 +1,3 @@
-"""Tests for Specialist dashboard analytics, student risk list, SOS triage, and CSV export."""
-
 import csv
 import io
 import uuid
@@ -48,7 +46,6 @@ def _login_student(client, monkeypatch, sub: str, email: str, name: str) -> str:
 
 
 def test_specialist_endpoints_require_spesialis_role(client, monkeypatch):
-    """Unauthenticated and mahasiswa users are blocked from all specialist endpoints."""
     dummy_id = uuid.uuid4()
     endpoints = [
         ("GET", "/api/v1/specialist/stats"),
@@ -70,7 +67,6 @@ def test_specialist_endpoints_require_spesialis_role(client, monkeypatch):
 
 
 def test_specialist_stats_handles_empty_database(client, app):
-    """Empty student database returns zeroed aggregate counters without division errors."""
     spec_token = _login_specialist(client, app)
     resp = client.get("/api/v1/specialist/stats", headers={"Authorization": f"Bearer {spec_token}"})
     assert resp.status_code == 200
@@ -91,7 +87,6 @@ def test_specialist_stats_handles_empty_database(client, app):
 
 
 def test_specialist_stats_and_students_prioritization_and_latest_metrics(client, app, monkeypatch):
-    """Stats exclude specialists, sort high-risk students first, and pick latest DASS metrics."""
     spec_token = _login_specialist(client, app)
     spec_headers = {"Authorization": f"Bearer {spec_token}"}
 
@@ -115,7 +110,6 @@ def test_specialist_stats_and_students_prioritization_and_latest_metrics(client,
         db.session.add(sess_high)
         db.session.flush()
 
-        # Older and newer DASS evaluations for high_user; specialist list should show newer one
         db.session.add(
             DassAnalysis(
                 session_id=sess_high.id,
@@ -185,7 +179,6 @@ def test_specialist_stats_and_students_prioritization_and_latest_metrics(client,
     assert stats_body["emergencies"] == {"total": 2, "pending": 1, "resolved": 1}
     assert stats_body["relaxation"] == {"total_sessions": 1, "total_duration_seconds": 300}
 
-    # Unfiltered student list sorts high -> moderate -> low and hides sensitive fields
     students_resp = client.get("/api/v1/specialist/students", headers=spec_headers)
     assert students_resp.status_code == 200
     students = students_resp.get_json()["students"]
@@ -197,7 +190,6 @@ def test_specialist_stats_and_students_prioritization_and_latest_metrics(client,
     assert "password_hash" not in students[0]
     assert "google_id" not in students[0]
 
-    # Case-insensitive & trimmed risk_status filter
     high_only = client.get(
         "/api/v1/specialist/students?risk_status=%20HIGH%20", headers=spec_headers
     )
@@ -207,7 +199,6 @@ def test_specialist_stats_and_students_prioritization_and_latest_metrics(client,
 
 
 def test_specialist_emergency_list_and_patch_triage(client, app, monkeypatch):
-    """Specialist can filter emergencies and resolve an SOS incident with a trimmed note."""
     spec_token = _login_specialist(client, app)
     spec_headers = {"Authorization": f"Bearer {spec_token}"}
 
@@ -228,7 +219,6 @@ def test_specialist_emergency_list_and_patch_triage(client, app, monkeypatch):
     assert items[0]["id"] == log_id
     assert items[0]["student"]["email"] == "sos@student.telkomuniversity.ac.id"
 
-    # Update status and add specialist follow-up note
     note_text = "  Sudah dihubungi tim konseling TelU Surabaya.  "
     patch_resp = client.patch(
         f"/api/v1/specialist/emergencies/{log_id}",
@@ -240,7 +230,6 @@ def test_specialist_emergency_list_and_patch_triage(client, app, monkeypatch):
     assert updated["status"] == "resolved"
     assert updated["specialist_note"] == note_text.strip()
 
-    # Passing null clears specialist_note
     clear_resp = client.patch(
         f"/api/v1/specialist/emergencies/{log_id}",
         headers=spec_headers,
@@ -249,7 +238,6 @@ def test_specialist_emergency_list_and_patch_triage(client, app, monkeypatch):
     assert clear_resp.status_code == 200
     assert clear_resp.get_json()["emergency_log"]["specialist_note"] is None
 
-    # Missing log returns 404
     missing_resp = client.patch(
         f"/api/v1/specialist/emergencies/{uuid.uuid4()}",
         headers=spec_headers,
@@ -259,7 +247,6 @@ def test_specialist_emergency_list_and_patch_triage(client, app, monkeypatch):
 
 
 def test_specialist_csv_export_and_formula_injection_neutralization(client, app, monkeypatch):
-    """CSV report exports student DASS metrics and neutralizes formula-injection prefixes."""
     spec_token = _login_specialist(client, app)
     spec_headers = {"Authorization": f"Bearer {spec_token}"}
 
@@ -301,7 +288,6 @@ def test_specialist_csv_export_and_formula_injection_neutralization(client, app,
 
 @pytest.mark.parametrize("limit_val", ["0", "-1", "101", "abc", "", "1.5"])
 def test_specialist_list_limit_boundaries(client, app, limit_val):
-    """Pagination limit BVA rejects values outside [1, 100] and non-integers."""
     spec_token = _login_specialist(client, app)
     headers = {"Authorization": f"Bearer {spec_token}"}
     assert (
@@ -315,7 +301,6 @@ def test_specialist_list_limit_boundaries(client, app, limit_val):
 
 
 def test_specialist_limit_accepted_boundaries(client, app):
-    """Pagination accepts exact boundary limits 1 and 100."""
     spec_token = _login_specialist(client, app)
     headers = {"Authorization": f"Bearer {spec_token}"}
     assert client.get("/api/v1/specialist/students?limit=1", headers=headers).status_code == 200
@@ -328,7 +313,6 @@ def test_specialist_limit_accepted_boundaries(client, app):
 
 @pytest.mark.parametrize("bad_risk", ["", "   ", "critical", "extreme", "123"])
 def test_specialist_rejects_invalid_risk_status_filters(client, app, bad_risk):
-    """Invalid risk_status query parameters fail cleanly with 400 across student list and CSV export."""
     spec_token = _login_specialist(client, app)
     headers = {"Authorization": f"Bearer {spec_token}"}
     assert (
@@ -361,7 +345,6 @@ def test_specialist_rejects_invalid_risk_status_filters(client, app, bad_risk):
     ],
 )
 def test_specialist_patch_emergency_validation_partitions(client, app, monkeypatch, bad_patch):
-    """Emergency triage PATCH enforces valid status and specialist_note BVA/EP bounds."""
     spec_token = _login_specialist(client, app)
     spec_headers = {"Authorization": f"Bearer {spec_token}"}
 
@@ -383,7 +366,6 @@ def test_specialist_patch_emergency_validation_partitions(client, app, monkeypat
 
 @pytest.mark.parametrize("bad_body", [[], "raw-string", 123, True])
 def test_specialist_patch_rejects_non_object_json_bodies(client, app, bad_body):
-    """Non-object JSON bodies fail with 400 instead of raising AttributeError."""
     spec_token = _login_specialist(client, app)
     resp = client.patch(
         f"/api/v1/specialist/emergencies/{uuid.uuid4()}",
@@ -395,7 +377,6 @@ def test_specialist_patch_rejects_non_object_json_bodies(client, app, bad_body):
 
 @pytest.mark.parametrize("bad_status", ["", "   ", "archived", "123"])
 def test_specialist_emergencies_rejects_invalid_status_filter(client, app, bad_status):
-    """Invalid emergency status filter fails cleanly with 400."""
     spec_token = _login_specialist(client, app)
     resp = client.get(
         f"/api/v1/specialist/emergencies?status={bad_status}",
@@ -406,7 +387,6 @@ def test_specialist_emergencies_rejects_invalid_status_filter(client, app, bad_s
 
 @pytest.mark.parametrize("note", ["A", "x" * MAX_SPECIALIST_NOTE_LENGTH])
 def test_specialist_patch_accepts_exact_note_boundaries(client, app, monkeypatch, note):
-    """specialist_note accepts exact min (1) and max (2000) trimmed character bounds."""
     spec_token = _login_specialist(client, app)
     spec_headers = {"Authorization": f"Bearer {spec_token}"}
     stu_token = _login_student(
@@ -427,7 +407,6 @@ def test_specialist_patch_accepts_exact_note_boundaries(client, app, monkeypatch
 
 
 def test_specialist_csv_export_empty_database_returns_header_only(client, app):
-    """CSV export returns valid header line even when zero students exist."""
     spec_token = _login_specialist(client, app)
     resp = client.get(
         "/api/v1/specialist/reports/export",

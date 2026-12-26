@@ -1,5 +1,3 @@
-"""Service layer for Emergency / Panic Button contacts and SOS incident logs."""
-
 import uuid
 from copy import deepcopy
 
@@ -39,20 +37,18 @@ EMERGENCY_CONTACTS: tuple[dict[str, str], ...] = (
 
 
 class EmergencyValidationError(ValueError):
-    """Raised when emergency query parameters fail validation."""
+    pass
 
 
 class EmergencyNotFoundError(LookupError):
-    """Raised when a requested emergency log or user does not exist."""
+    pass
 
 
 def get_emergency_contacts() -> list[dict[str, str]]:
-    """Return defensive copies of campus counseling and national crisis hotline contacts."""
     return deepcopy(list(EMERGENCY_CONTACTS))
 
 
 def _validate_status_filter(raw_status: object) -> EmergencyStatus:
-    """Validate optional emergency status filter ('pending' or 'resolved')."""
     if not isinstance(raw_status, str) or not raw_status.strip():
         allowed = ", ".join(item.value for item in EmergencyStatus)
         raise EmergencyValidationError(f"status must be one of: {allowed}.")
@@ -64,14 +60,12 @@ def _validate_status_filter(raw_status: object) -> EmergencyStatus:
 
 
 def _validate_limit(limit: object) -> int:
-    """Validate non-boolean integer pagination limit within [1, 100]."""
     if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1 or limit > 100:
         raise EmergencyValidationError("limit must be between 1 and 100.")
     return limit
 
 
 def trigger_panic_button(user_id: uuid.UUID) -> tuple[EmergencyLog, list[dict[str, str]]]:
-    """Record an SOS / Panic Button trigger and return dialer-ready emergency contacts."""
     user = db.session.get(User, user_id)
     if user is None:
         raise EmergencyNotFoundError("User not found.")
@@ -87,7 +81,6 @@ def list_emergency_logs(
     status: str | None = None,
     limit: int = 20,
 ) -> list[EmergencyLog]:
-    """List emergency logs for a student ordered newest first."""
     bounded = _validate_limit(limit)
     query = EmergencyLog.query.filter_by(user_id=user_id)
 
@@ -105,7 +98,6 @@ def get_emergency_log_for_user(
     user_id: uuid.UUID,
     log_id: uuid.UUID,
 ) -> EmergencyLog:
-    """Fetch a single emergency log owned by the authenticated student."""
     log = EmergencyLog.query.filter_by(id=log_id, user_id=user_id).first()
     if log is None:
         raise EmergencyNotFoundError("Emergency log not found.")

@@ -1,5 +1,3 @@
-"""Vector storage and cosine similarity search service powered by pgvector."""
-
 import uuid
 
 from ..extensions import db
@@ -16,7 +14,6 @@ def store_message_embedding(
     embedding: list[float],
     commit: bool = False,
 ) -> MessageEmbedding:
-    """Persist a 768-dimensional embedding vector for a chat message."""
     if len(embedding) != EMBEDDING_DIMENSION:
         raise ValueError(
             f"Expected {EMBEDDING_DIMENSION}-dimensional embedding, got {len(embedding)}."
@@ -35,7 +32,6 @@ def search_similar_messages(
     limit: int = 5,
     exclude_session_id: uuid.UUID | None = None,
 ) -> list[tuple[Message, float]]:
-    """Retrieve the closest historical messages for a single user by cosine distance."""
     if len(query_embedding) != EMBEDDING_DIMENSION:
         raise ValueError(
             f"Expected {EMBEDDING_DIMENSION}-dimensional embedding, got {len(query_embedding)}."

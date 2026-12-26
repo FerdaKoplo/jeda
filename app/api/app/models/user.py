@@ -1,5 +1,3 @@
-"""User model matching ERD Table III.3 (users)."""
-
 import enum
 import uuid
 from datetime import UTC, datetime
@@ -11,23 +9,17 @@ from ..extensions import BaseModel
 
 
 class UserRole(str, enum.Enum):
-    """Supported user roles in JEDA."""
-
     MAHASISWA = "mahasiswa"
     SPESIALIS = "spesialis"
 
 
 class RiskStatus(str, enum.Enum):
-    """DASS-21 derived student stress risk status."""
-
     LOW = "low"
     MODERATE = "moderate"
     HIGH = "high"
 
 
 class User(BaseModel):
-    """Registered mahasiswa or spesialis account."""
-
     __tablename__ = "users"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
@@ -67,7 +59,6 @@ class User(BaseModel):
     )
 
     def to_dict(self) -> dict:
-        """Serialize non-sensitive user fields."""
         return {
             "id": str(self.id),
             "email": self.email,

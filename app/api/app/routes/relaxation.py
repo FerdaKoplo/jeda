@@ -1,5 +1,3 @@
-"""Relaxation audio ambience, coping presets, and session log routes for Mahasiswa."""
-
 import uuid
 
 from flask import Blueprint, jsonify, request
@@ -21,14 +19,12 @@ relaxation_bp = Blueprint("relaxation", __name__)
 @relaxation_bp.get("/options")
 @role_required("mahasiswa")
 def options():
-    """Return available ambience sounds, audio tracks, and coping techniques."""
     return jsonify(get_relaxation_options()), 200
 
 
 @relaxation_bp.get("/logs")
 @role_required("mahasiswa")
 def get_logs():
-    """List relaxation and coping logs owned by the authenticated student."""
     limit_raw = request.args.get("limit", "20")
     try:
         limit = int(limit_raw)
@@ -49,7 +45,6 @@ def get_logs():
 @relaxation_bp.post("/logs")
 @role_required("mahasiswa")
 def post_log():
-    """Record a completed or started relaxation/coping session."""
     try:
         payload = parse_json_object(RelaxationValidationError)
         log = create_relaxation_log(get_current_user_id(), payload)
@@ -64,7 +59,6 @@ def post_log():
 @relaxation_bp.patch("/logs/<uuid:log_id>")
 @role_required("mahasiswa")
 def patch_log(log_id: uuid.UUID):
-    """Update a student's relaxation log (e.g., final duration or switched ambience)."""
     try:
         payload = parse_json_object(RelaxationValidationError)
         log = update_relaxation_log(get_current_user_id(), log_id, payload)
@@ -79,5 +73,4 @@ def patch_log(log_id: uuid.UUID):
 @relaxation_bp.get("/summary")
 @role_required("mahasiswa")
 def summary():
-    """Return aggregate relaxation usage statistics for the authenticated student."""
     return jsonify(get_relaxation_summary(get_current_user_id())), 200

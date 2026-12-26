@@ -1,5 +1,3 @@
-"""Rule-based DASS-21 psychometric scoring, risk classification, and history service."""
-
 import uuid
 from dataclasses import dataclass
 from typing import Literal
@@ -26,8 +24,6 @@ ANSWER_SCALE: tuple[dict[str, int | str], ...] = (
 
 @dataclass(frozen=True)
 class DassQuestion:
-    """Single validated Indonesian DASS-21 questionnaire item."""
-
     number: int
     subscale: Subscale
     text: str
@@ -35,24 +31,18 @@ class DassQuestion:
 
 @dataclass(frozen=True)
 class SeverityBand:
-    """Inclusive upper bound for a doubled DASS-21 subscale severity level."""
-
     max_score: int | None
     label: str
 
 
 @dataclass(frozen=True)
 class SubscaleResult:
-    """Doubled score and clinical severity label for one DASS-21 subscale."""
-
     score: int
     severity: str
 
 
 @dataclass(frozen=True)
 class DassEvaluationResult:
-    """Complete rule-based evaluation output from a 21-item DASS-21 submission."""
-
     depression: SubscaleResult
     anxiety: SubscaleResult
     stress: SubscaleResult
@@ -63,7 +53,6 @@ class DassEvaluationResult:
     trigger_sos_banner: bool
 
 
-# Standard Indonesian DASS-21 item mapping (Lovibond & Lovibond, 1995).
 DASS21_ITEMS: tuple[DassQuestion, ...] = (
     DassQuestion(1, "stress", "Saya merasa sulit untuk beristirahat."),
     DassQuestion(2, "anxiety", "Saya merasa bibir saya sering kering."),
@@ -106,7 +95,6 @@ DASS21_ITEMS: tuple[DassQuestion, ...] = (
     DassQuestion(21, "depression", "Saya merasa hidup ini tidak berarti."),
 )
 
-# Doubled DASS-21 severity thresholds aligned with DASS-42 cutoffs.
 SUBSCALE_BANDS: dict[Subscale, tuple[SeverityBand, ...]] = {
     "depression": (
         SeverityBand(9, "normal"),
@@ -153,15 +141,14 @@ RISK_RECOMMENDATIONS: dict[str, str] = {
 
 
 class DassValidationError(ValueError):
-    """Raised when DASS-21 input answers or parameters fail validation."""
+    pass
 
 
 class DassSessionNotFoundError(LookupError):
-    """Raised when a referenced chat session does not exist for the user."""
+    pass
 
 
 def get_questionnaire_payload() -> dict:
-    """Return the validated Indonesian DASS-21 items and answer scale."""
     return {
         "scale": [dict(entry) for entry in ANSWER_SCALE],
         "questions": [
@@ -172,7 +159,6 @@ def get_questionnaire_payload() -> dict:
 
 
 def validate_answers(raw_answers: object) -> list[int]:
-    """Validate that raw_answers contains exactly 21 integers in [0, 3]."""
     if not isinstance(raw_answers, list) or len(raw_answers) != EXPECTED_ITEM_COUNT:
         raise DassValidationError(
             f"answers must be a list of exactly {EXPECTED_ITEM_COUNT} integers."
@@ -180,7 +166,6 @@ def validate_answers(raw_answers: object) -> list[int]:
 
     validated: list[int] = []
     for index, value in enumerate(raw_answers, start=1):
-        # Reject booleans explicitly because bool is a subclass of int in Python.
         if isinstance(value, bool) or not isinstance(value, int):
             raise DassValidationError(f"answers[{index}] must be an integer between 0 and 3.")
         if value < MIN_ITEM_SCORE or value > MAX_ITEM_SCORE:
@@ -190,7 +175,6 @@ def validate_answers(raw_answers: object) -> list[int]:
 
 
 def classify_subscale_score(subscale: Subscale, doubled_score: int) -> str:
-    """Map a doubled DASS-21 subscale score to its clinical severity label."""
     if subscale not in SUBSCALE_BANDS:
         raise DassValidationError(f"Unsupported subscale: {subscale!r}.")
     if isinstance(doubled_score, bool) or not isinstance(doubled_score, int):
@@ -205,7 +189,6 @@ def classify_subscale_score(subscale: Subscale, doubled_score: int) -> str:
 
 
 def _compute_subscale(answers: list[int], subscale: Subscale) -> SubscaleResult:
-    """Sum items belonging to one subscale and multiply by 2 per DASS-21 standard."""
     raw_sum = sum(
         answers[question.number - 1] for question in DASS21_ITEMS if question.subscale == subscale
     )
@@ -221,7 +204,6 @@ def _derive_overall_risk(
     anxiety: SubscaleResult,
     stress: SubscaleResult,
 ) -> tuple[RiskStatus, str, bool]:
-    """Derive JEDA risk status, emotional label, and SOS flag from subscale severities."""
     severities = {depression.severity, anxiety.severity, stress.severity}
     if severities & {"severe", "extremely_severe"}:
         return RiskStatus.HIGH, "distressed", True
@@ -233,7 +215,6 @@ def _derive_overall_risk(
 
 
 def score_dass21(raw_answers: object) -> DassEvaluationResult:
-    """Run pure rule-based DASS-21 scoring and risk classification."""
     validated = validate_answers(raw_answers)
     depression = _compute_subscale(validated, "depression")
     anxiety = _compute_subscale(validated, "anxiety")
@@ -259,7 +240,6 @@ def _resolve_session_for_user(
     user_id: uuid.UUID,
     session_id_raw: object,
 ) -> ChatSession:
-    """Fetch an existing active user-owned session or create a new one when omitted."""
     if session_id_raw is None:
         session = ChatSession(user_id=user_id)
         db.session.add(session)
@@ -287,7 +267,6 @@ def record_dass_evaluation(
     raw_answers: object,
     session_id_raw: object = None,
 ) -> tuple[DassAnalysis, StressAssessment, DassEvaluationResult]:
-    """Score DASS-21 answers, persist analysis & assessment, and update user risk_status."""
     evaluation = score_dass21(raw_answers)
 
     user = db.session.get(User, user_id)
@@ -316,7 +295,6 @@ def record_dass_evaluation(
 
 
 def list_dass_history(user_id: uuid.UUID, limit: int = 20) -> list[DassAnalysis]:
-    """Return DASS-21 evaluations for a student ordered newest first."""
     if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1 or limit > 100:
         raise DassValidationError("limit must be between 1 and 100.")
 
@@ -330,6 +308,5 @@ def list_dass_history(user_id: uuid.UUID, limit: int = 20) -> list[DassAnalysis]
 
 
 def get_latest_dass_analysis(user_id: uuid.UUID) -> DassAnalysis | None:
-    """Return the most recent DASS-21 evaluation for a student, if any."""
     records = list_dass_history(user_id, limit=1)
     return records[0] if records else None

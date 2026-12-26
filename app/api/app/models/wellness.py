@@ -1,5 +1,3 @@
-"""Wellness models matching ERD Tables III.10 - III.11."""
-
 import enum
 import uuid
 from datetime import UTC, datetime
@@ -11,15 +9,11 @@ from ..extensions import BaseModel
 
 
 class EmergencyStatus(str, enum.Enum):
-    """Resolution states for triggered panic button incidents."""
-
     PENDING = "pending"
     RESOLVED = "resolved"
 
 
 class RelaxationLog(BaseModel):
-    """Usage log for coping exercises and audio ambience relaxation sessions."""
-
     __tablename__ = "relaxation_logs"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
@@ -40,7 +34,6 @@ class RelaxationLog(BaseModel):
     user = relationship("User", back_populates="relaxation_logs")
 
     def to_dict(self) -> dict:
-        """Serialize relaxation log."""
         return {
             "id": str(self.id),
             "user_id": str(self.user_id),
@@ -53,8 +46,6 @@ class RelaxationLog(BaseModel):
 
 
 class EmergencyLog(BaseModel):
-    """Audit log for SOS / Panic Button activations."""
-
     __tablename__ = "emergency_logs"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
@@ -82,7 +73,6 @@ class EmergencyLog(BaseModel):
     user = relationship("User", back_populates="emergency_logs")
 
     def to_dict(self) -> dict:
-        """Serialize emergency log."""
         return {
             "id": str(self.id),
             "user_id": str(self.user_id),

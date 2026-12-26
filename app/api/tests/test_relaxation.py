@@ -1,5 +1,3 @@
-"""Tests for the Relaxation & Coping module."""
-
 import uuid
 
 import pytest
@@ -26,7 +24,6 @@ def _login_student(client, monkeypatch, sub: str, email: str, name: str) -> str:
 
 
 def test_relaxation_endpoints_require_mahasiswa_role(client, app):
-    """Unauthenticated and specialist users cannot access student relaxation endpoints."""
     assert client.get("/api/v1/relaxation/options").status_code == 401
     assert (
         client.post("/api/v1/relaxation/logs", json={"technique_name": "Pomodoro"}).status_code
@@ -49,7 +46,6 @@ def test_relaxation_endpoints_require_mahasiswa_role(client, app):
 
 
 def test_relaxation_options_catalog_and_immutability(client, monkeypatch):
-    """Options endpoint returns ambience, tracks, coping techniques, and is immutable."""
     token = _login_student(
         client, monkeypatch, "sub-ropt", "ropt@student.telkomuniversity.ac.id", "ROpt"
     )
@@ -74,7 +70,6 @@ def test_relaxation_options_catalog_and_immutability(client, monkeypatch):
 
 @pytest.mark.parametrize("bad_body", [[], "raw-string", 123, True])
 def test_relaxation_rejects_non_object_json_bodies(client, monkeypatch, bad_body):
-    """POST and PATCH reject non-object JSON payloads with 400."""
     token = _login_student(
         client, monkeypatch, "sub-rjson", "rjson@student.telkomuniversity.ac.id", "RJson"
     )
@@ -115,7 +110,6 @@ def test_relaxation_rejects_non_object_json_bodies(client, monkeypatch, bad_body
     ],
 )
 def test_relaxation_log_validation_boundaries(client, monkeypatch, bad_payload):
-    """Reject missing/oversized names, wrong field types, and out-of-range durations."""
     token = _login_student(
         client, monkeypatch, "sub-rval", "rval@student.telkomuniversity.ac.id", "RVal"
     )
@@ -128,7 +122,6 @@ def test_relaxation_log_validation_boundaries(client, monkeypatch, bad_payload):
 
 
 def test_relaxation_logs_patch_isolation_filters_and_summary(client, monkeypatch):
-    """Verify atomic PATCH, cross-user isolation, filtering, limits, and summary stats."""
     token_a = _login_student(
         client, monkeypatch, "sub-ra", "ra@student.telkomuniversity.ac.id", "Student RA"
     )
@@ -138,7 +131,6 @@ def test_relaxation_logs_patch_isolation_filters_and_summary(client, monkeypatch
     headers_a = {"Authorization": f"Bearer {token_a}"}
     headers_b = {"Authorization": f"Bearer {token_b}"}
 
-    # Empty summary initially
     empty_summary = client.get("/api/v1/relaxation/summary", headers=headers_a)
     assert empty_summary.status_code == 200
     assert empty_summary.get_json() == {
@@ -148,7 +140,6 @@ def test_relaxation_logs_patch_isolation_filters_and_summary(client, monkeypatch
         "favorite_ambience": None,
     }
 
-    # Create logs (boundary duration 0 and 86400)
     first = client.post(
         "/api/v1/relaxation/logs",
         headers=headers_a,
@@ -162,7 +153,6 @@ def test_relaxation_logs_patch_isolation_filters_and_summary(client, monkeypatch
     assert first.status_code == 201
     log_id = first.get_json()["log"]["id"]
 
-    # Failed PATCH leaves state clean (atomic validation)
     bad_patch = client.patch(
         f"/api/v1/relaxation/logs/{log_id}",
         headers=headers_a,
@@ -179,7 +169,6 @@ def test_relaxation_logs_patch_isolation_filters_and_summary(client, monkeypatch
     assert good_patch.get_json()["log"]["duration_seconds"] == 180
     assert good_patch.get_json()["log"]["ambience_audio"] is None
 
-    # Cross-user PATCH returns 404 and logs stay isolated
     assert (
         client.patch(
             f"/api/v1/relaxation/logs/{log_id}",
@@ -190,7 +179,6 @@ def test_relaxation_logs_patch_isolation_filters_and_summary(client, monkeypatch
     )
     assert client.get("/api/v1/relaxation/logs", headers=headers_b).get_json()["logs"] == []
 
-    # Second & third logs for summary and filter checks
     client.post(
         "/api/v1/relaxation/logs",
         headers=headers_a,
@@ -211,12 +199,10 @@ def test_relaxation_logs_patch_isolation_filters_and_summary(client, monkeypatch
     )
     assert max_dur.status_code == 201
 
-    # Case-insensitive technique filter
     filtered = client.get("/api/v1/relaxation/logs?technique=pomodoro", headers=headers_a)
     assert filtered.status_code == 200
     assert len(filtered.get_json()["logs"]) == 2
 
-    # Summary check
     summary = client.get("/api/v1/relaxation/summary", headers=headers_a).get_json()
     assert summary == {
         "total_sessions": 3,
@@ -225,7 +211,6 @@ def test_relaxation_logs_patch_isolation_filters_and_summary(client, monkeypatch
         "favorite_ambience": "Kafe",
     }
 
-    # Limit & technique filter validation
     for bad_query in ("limit=0", "limit=-1", "limit=101", "limit=abc", "limit=", "technique="):
         assert (
             client.get(f"/api/v1/relaxation/logs?{bad_query}", headers=headers_a).status_code == 400
@@ -233,7 +218,6 @@ def test_relaxation_logs_patch_isolation_filters_and_summary(client, monkeypatch
 
 
 def test_relaxation_deleted_user_returns_404(client, app, monkeypatch):
-    """Deleted user JWT cleanly receives 404 when logging relaxation."""
     token = _login_student(
         client, monkeypatch, "sub-rdel", "rdel@student.telkomuniversity.ac.id", "RDel"
     )
@@ -261,7 +245,6 @@ def test_relaxation_deleted_user_returns_404(client, app, monkeypatch):
 def test_relaxation_valid_bva_boundaries_and_trimming(
     client, monkeypatch, technique, ambience, track, duration
 ):
-    """Exact min/max lengths (1, 120), duration bounds (0, 1, 86400), and whitespace trimming."""
     token = _login_student(
         client, monkeypatch, "sub-rbva", "rbva@student.telkomuniversity.ac.id", "RBva"
     )
@@ -282,7 +265,6 @@ def test_relaxation_valid_bva_boundaries_and_trimming(
 
 
 def test_relaxation_patch_rejects_null_duration_and_missing_uuid(client, monkeypatch):
-    """Explicit null duration on PATCH returns 400; missing log UUID returns 404."""
     token = _login_student(
         client, monkeypatch, "sub-rnull", "rnull@student.telkomuniversity.ac.id", "RNull"
     )
@@ -318,7 +300,6 @@ def test_relaxation_patch_rejects_null_duration_and_missing_uuid(client, monkeyp
 
 
 def test_relaxation_logs_limit_boundaries_and_summary_tie_breaker(client, monkeypatch):
-    """limit=1 and limit=100 succeed; equal counts in summary pick the most recent log."""
     token = _login_student(
         client, monkeypatch, "sub-rtie", "rtie@student.telkomuniversity.ac.id", "RTie"
     )

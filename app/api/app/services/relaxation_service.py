@@ -1,5 +1,3 @@
-"""Service layer for relaxation audio ambience, coping presets, and session logs."""
-
 import uuid
 from copy import deepcopy
 
@@ -10,7 +8,7 @@ from ..models.user import User
 from ..models.wellness import RelaxationLog
 
 MAX_FIELD_LENGTH = 120
-MAX_DURATION_SECONDS = 86400  # 24 hours
+MAX_DURATION_SECONDS = 86400
 
 AMBIENCE_OPTIONS: tuple[dict[str, str], ...] = (
     {"id": "rain", "label": "Hujan", "asset": "assets/audio/ambience_rain.mp3"},
@@ -74,15 +72,14 @@ COPING_TECHNIQUES: tuple[dict[str, object], ...] = (
 
 
 class RelaxationValidationError(ValueError):
-    """Raised when relaxation request parameters or payload fail validation."""
+    pass
 
 
 class RelaxationNotFoundError(LookupError):
-    """Raised when a relaxation log or user does not exist."""
+    pass
 
 
 def get_relaxation_options() -> dict:
-    """Return defensive copies of supported ambience sounds, tracks, and coping techniques."""
     return {
         "ambience_options": deepcopy(list(AMBIENCE_OPTIONS)),
         "audio_tracks": deepcopy(list(AUDIO_TRACKS)),
@@ -91,7 +88,6 @@ def get_relaxation_options() -> dict:
 
 
 def _validate_required_name(raw_value: object, field_name: str) -> str:
-    """Validate a required non-empty string field within column length limits."""
     if not isinstance(raw_value, str) or not raw_value.strip():
         raise RelaxationValidationError(f"{field_name} is required.")
     cleaned = raw_value.strip()
@@ -103,7 +99,6 @@ def _validate_required_name(raw_value: object, field_name: str) -> str:
 
 
 def _validate_optional_name(raw_value: object, field_name: str) -> str | None:
-    """Validate an optional string field within column length limits."""
     if raw_value is None:
         return None
     if not isinstance(raw_value, str):
@@ -119,7 +114,6 @@ def _validate_optional_name(raw_value: object, field_name: str) -> str | None:
 
 
 def _validate_duration_seconds(raw_value: object, *, allow_none: bool = True) -> int:
-    """Validate non-boolean integer duration within [0, 86400]."""
     if raw_value is None:
         if allow_none:
             return 0
@@ -134,7 +128,6 @@ def _validate_duration_seconds(raw_value: object, *, allow_none: bool = True) ->
 
 
 def create_relaxation_log(user_id: uuid.UUID, payload: dict) -> RelaxationLog:
-    """Validate payload and persist a relaxation or coping session log."""
     user = db.session.get(User, user_id)
     if user is None:
         raise RelaxationNotFoundError("User not found.")
@@ -161,7 +154,6 @@ def update_relaxation_log(
     log_id: uuid.UUID,
     payload: dict,
 ) -> RelaxationLog:
-    """Update duration or selected audio on an existing user-owned relaxation log."""
     log = RelaxationLog.query.filter_by(id=log_id, user_id=user_id).first()
     if log is None:
         raise RelaxationNotFoundError("Relaxation log not found.")
@@ -201,7 +193,6 @@ def list_relaxation_logs(
     technique: str | None = None,
     limit: int = 20,
 ) -> list[RelaxationLog]:
-    """List relaxation logs for a student ordered newest first."""
     if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1 or limit > 100:
         raise RelaxationValidationError("limit must be between 1 and 100.")
 
@@ -218,7 +209,6 @@ def list_relaxation_logs(
 
 
 def get_relaxation_summary(user_id: uuid.UUID) -> dict:
-    """Compute aggregate relaxation usage summary for a student."""
     logs = (
         RelaxationLog.query.filter_by(user_id=user_id)
         .order_by(RelaxationLog.accessed_at.desc(), RelaxationLog.id.desc())

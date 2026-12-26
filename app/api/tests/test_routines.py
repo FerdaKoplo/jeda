@@ -1,5 +1,3 @@
-"""Tests for the Routines / Agenda module."""
-
 import pytest
 
 from app.services.auth_service import create_spesialis
@@ -21,7 +19,6 @@ def _login_student(client, monkeypatch, sub: str, email: str, name: str) -> str:
 
 
 def test_routines_require_mahasiswa_role(client, app):
-    """Unauthenticated and specialist users cannot access student routine endpoints."""
     assert client.get("/api/v1/routines").status_code == 401
 
     with app.app_context():
@@ -44,7 +41,6 @@ def test_routines_require_mahasiswa_role(client, app):
 
 
 def test_routine_crud_filters_and_user_isolation(client, monkeypatch):
-    """Students can CRUD and filter their own routines; other users get 404."""
     token_a = _login_student(
         client, monkeypatch, "sub-a", "a@student.telkomuniversity.ac.id", "Student A"
     )
@@ -79,7 +75,6 @@ def test_routine_crud_filters_and_user_isolation(client, monkeypatch):
     assert listed_other_month.status_code == 200
     assert listed_other_month.get_json()["routines"] == []
 
-    # Cross-user isolation checks
     assert client.get(f"/api/v1/routines/{routine_id}", headers=headers_b).status_code == 404
     assert (
         client.patch(
@@ -106,7 +101,6 @@ def test_routine_crud_filters_and_user_isolation(client, monkeypatch):
 
 
 def test_routine_validation_boundaries(client, monkeypatch):
-    """Invalid category, status, date, and end_time <= start_time return 400."""
     token = _login_student(
         client, monkeypatch, "sub-val", "val@student.telkomuniversity.ac.id", "Validator"
     )
@@ -141,13 +135,11 @@ def test_routine_validation_boundaries(client, monkeypatch):
 
 
 def test_daily_summary_sleep_adequacy_boundaries(client, monkeypatch):
-    """Daily summary flags sleep < 7h as insufficient and >= 7h as sufficient."""
     token = _login_student(
         client, monkeypatch, "sub-sleep", "sleep@student.telkomuniversity.ac.id", "Sleeper"
     )
     headers = {"Authorization": f"Bearer {token}"}
 
-    # 5 hours 30 minutes sleep + 1 academic task
     client.post(
         "/api/v1/routines",
         headers=headers,
@@ -177,7 +169,6 @@ def test_daily_summary_sleep_adequacy_boundaries(client, monkeypatch):
     assert low_data["academic_count"] == 1
     assert "Pomodoro" in low_data["recommended_coping"]
 
-    # 7 hours 30 minutes sleep on another day
     client.post(
         "/api/v1/routines",
         headers=headers,
@@ -197,7 +188,6 @@ def test_daily_summary_sleep_adequacy_boundaries(client, monkeypatch):
 
 @pytest.mark.parametrize("bad_body", [[], "raw-string", 123, True])
 def test_routines_reject_non_object_json_bodies(client, monkeypatch, bad_body):
-    """POST and PATCH reject non-object JSON payloads with 400."""
     token = _login_student(
         client, monkeypatch, "sub-rbody", "rbody@student.telkomuniversity.ac.id", "RBody"
     )
@@ -273,7 +263,6 @@ def test_routines_reject_non_object_json_bodies(client, monkeypatch, bad_body):
     ],
 )
 def test_routine_field_type_and_length_validation(client, monkeypatch, bad_payload):
-    """Reject non-string fields, blank/oversized titles, oversized coping, and bad statuses."""
     token = _login_student(
         client, monkeypatch, "sub-rtypes", "rtypes@student.telkomuniversity.ac.id", "RTypes"
     )
@@ -286,7 +275,6 @@ def test_routine_field_type_and_length_validation(client, monkeypatch, bad_paylo
 
 
 def test_partial_patch_time_comparison_and_coping_clear(client, monkeypatch):
-    """Partial PATCH of only start_time or end_time compares safely across naive/aware datetimes."""
     token = _login_student(
         client, monkeypatch, "sub-patch", "patch@student.telkomuniversity.ac.id", "Patcher"
     )
@@ -304,7 +292,6 @@ def test_partial_patch_time_comparison_and_coping_clear(client, monkeypatch):
     )
     routine_id = created.get_json()["routine"]["id"]
 
-    # Updating only end_time to a later valid time succeeds
     ok_end = client.patch(
         f"/api/v1/routines/{routine_id}",
         headers=headers,
@@ -312,7 +299,6 @@ def test_partial_patch_time_comparison_and_coping_clear(client, monkeypatch):
     )
     assert ok_end.status_code == 200
 
-    # Updating only start_time past end_time fails cleanly with 400
     bad_start = client.patch(
         f"/api/v1/routines/{routine_id}",
         headers=headers,
@@ -320,7 +306,6 @@ def test_partial_patch_time_comparison_and_coping_clear(client, monkeypatch):
     )
     assert bad_start.status_code == 400
 
-    # Clearing recommended_coping to empty triggers fallback in daily summary
     cleared = client.patch(
         f"/api/v1/routines/{routine_id}",
         headers=headers,
@@ -348,7 +333,6 @@ def test_partial_patch_time_comparison_and_coping_clear(client, monkeypatch):
     ],
 )
 def test_routine_filter_query_edge_cases(client, monkeypatch, query):
-    """Reject malformed date/month formats, combined date+month, and invalid filter values."""
     token = _login_student(
         client, monkeypatch, "sub-flt", "flt@student.telkomuniversity.ac.id", "Filter"
     )
@@ -360,13 +344,11 @@ def test_routine_filter_query_edge_cases(client, monkeypatch, query):
 
 
 def test_december_month_filter_and_overnight_sleep_attribution(client, monkeypatch):
-    """Verify December rollover filter and overnight sleep window attribution (419m vs 420m)."""
     token = _login_student(
         client, monkeypatch, "sub-ov", "ov@student.telkomuniversity.ac.id", "Overnight"
     )
     headers = {"Authorization": f"Bearer {token}"}
 
-    # December routine (tests month == 12 -> next year rollover)
     dec = client.post(
         "/api/v1/routines",
         headers=headers,
@@ -382,7 +364,6 @@ def test_december_month_filter_and_overnight_sleep_attribution(client, monkeypat
     assert dec_list.status_code == 200
     assert len(dec_list.get_json()["routines"]) == 1
 
-    # Night 1: 2026-04-20 23:00 -> 2026-04-21 05:59 UTC (419 minutes -> inadequate!)
     client.post(
         "/api/v1/routines",
         headers=headers,
@@ -393,7 +374,6 @@ def test_december_month_filter_and_overnight_sleep_attribution(client, monkeypat
             "end_time": "2026-04-21T05:59:00+00:00",
         },
     )
-    # Night 2: 2026-04-21 23:00 -> 2026-04-22 06:00 UTC (420 minutes -> adequate, belongs to 2026-04-22!)
     client.post(
         "/api/v1/routines",
         headers=headers,
@@ -415,13 +395,11 @@ def test_december_month_filter_and_overnight_sleep_attribution(client, monkeypat
 
 
 def test_manual_calendar_date_only_and_start_time_only_inputs(client, monkeypatch):
-    """Users can manually add calendar items with date-only, start_time-only, or personal/other categories."""
     token = _login_student(
         client, monkeypatch, "sub-man", "man@student.telkomuniversity.ac.id", "Manual"
     )
     headers = {"Authorization": f"Bearer {token}"}
 
-    # 1. Date-only manual calendar entry
     date_only = client.post(
         "/api/v1/routines",
         headers=headers,
@@ -434,7 +412,6 @@ def test_manual_calendar_date_only_and_start_time_only_inputs(client, monkeypatc
     assert date_only.status_code == 201
     assert date_only.get_json()["routine"]["category"] == "personal"
 
-    # 2. Start-time only (defaults end_time to +1h)
     start_only = client.post(
         "/api/v1/routines",
         headers=headers,
@@ -452,7 +429,6 @@ def test_manual_calendar_date_only_and_start_time_only_inputs(client, monkeypatc
     assert summary["total_routines"] == 2
     assert summary["academic_count"] == 0
 
-    # 3. Sleep still requires explicit start_time & end_time; mixing date + start_time returns 400
     assert (
         client.post(
             "/api/v1/routines",

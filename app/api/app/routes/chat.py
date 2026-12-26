@@ -1,5 +1,3 @@
-"""Chat session and Shirley AI interaction routes for Mahasiswa."""
-
 import uuid
 
 from flask import Blueprint, jsonify, request
@@ -20,7 +18,6 @@ chat_bp = Blueprint("chat", __name__)
 
 
 def _parse_query_limit(default: str) -> int:
-    """Parse integer limit query parameter cleanly."""
     raw = request.args.get("limit", default)
     try:
         return int(raw)
@@ -31,7 +28,6 @@ def _parse_query_limit(default: str) -> int:
 @chat_bp.get("/sessions")
 @role_required("mahasiswa")
 def list_sessions():
-    """List chat sessions owned by the authenticated student."""
     try:
         limit = _parse_query_limit("20")
         sessions = list_sessions_for_user(get_current_user_id(), limit=limit)
@@ -44,7 +40,6 @@ def list_sessions():
 @chat_bp.post("/sessions")
 @role_required("mahasiswa")
 def create_session():
-    """Start a new conversation session with Shirley."""
     try:
         session = create_session_for_user(get_current_user_id())
     except ChatNotFoundError as exc:
@@ -56,7 +51,6 @@ def create_session():
 @chat_bp.get("/sessions/<uuid:session_id>/messages")
 @role_required("mahasiswa")
 def list_messages(session_id: uuid.UUID):
-    """Fetch chronological messages inside a student's chat session."""
     try:
         limit = _parse_query_limit("50")
         messages = list_messages_for_session(get_current_user_id(), session_id, limit=limit)
@@ -71,7 +65,6 @@ def list_messages(session_id: uuid.UUID):
 @chat_bp.post("/sessions/<uuid:session_id>/messages")
 @role_required("mahasiswa")
 def send_message(session_id: uuid.UUID):
-    """Send a text or voice-transcribed message to Shirley and receive her reply."""
     try:
         payload = parse_json_object(ChatValidationError)
         result = send_message_to_shirley(get_current_user_id(), session_id, payload)
@@ -86,7 +79,6 @@ def send_message(session_id: uuid.UUID):
 @chat_bp.post("/sessions/<uuid:session_id>/end")
 @role_required("mahasiswa")
 def end_session(session_id: uuid.UUID):
-    """Mark a student's chat session as ended."""
     try:
         session = end_session_for_user(get_current_user_id(), session_id)
     except ChatNotFoundError as exc:

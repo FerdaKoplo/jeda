@@ -1,5 +1,3 @@
-"""Gemini API integration for the Shirley AI Companion, crisis guardrails, and embeddings."""
-
 import logging
 import re
 from functools import lru_cache
@@ -19,7 +17,6 @@ PROMPT_FILE = Path(__file__).resolve().parent.parent / "prompts" / "shirley_syst
 
 @lru_cache(maxsize=1)
 def load_shirley_system_prompt() -> str:
-    """Load Shirley's base system prompt from prompts/shirley_system.md."""
     return PROMPT_FILE.read_text(encoding="utf-8").strip()
 
 
@@ -100,7 +97,6 @@ SAFETY_SETTINGS: list[types.SafetySetting] = [
 
 
 def detect_crisis_signal(text: str) -> bool:
-    """Detect explicit crisis or self-harm indicators using deterministic rules."""
     cleaned = text.strip()
     if not cleaned:
         return False
@@ -112,7 +108,6 @@ def suggest_coping_technique(
     risk_status: RiskStatus,
     crisis_detected: bool,
 ) -> str:
-    """Recommend a coping action aligned with crisis, risk status, and message context."""
     if crisis_detected or risk_status == RiskStatus.HIGH:
         return "Hubungi Konseling / SOS"
     lowered = text.lower()
@@ -129,7 +124,6 @@ def build_system_instruction(
     risk_status: RiskStatus,
     past_memories: list[str] | None = None,
 ) -> str:
-    """Compose Shirley's system prompt enriched with user risk context and semantic memories."""
     sections = [
         load_shirley_system_prompt(),
         f"Status risiko DASS-21 pengguna saat ini: {risk_status.value}.",
@@ -145,8 +139,6 @@ def build_system_instruction(
 
 
 class GeminiService:
-    """Wrapper around google-genai SDK for Shirley chat responses and embeddings."""
-
     def _create_client(self) -> genai.Client | None:
         api_key = (current_app.config.get("GEMINI_API_KEY") or "").strip()
         if not api_key:
@@ -161,7 +153,6 @@ class GeminiService:
         history: list[dict[str, str]] | None = None,
         past_memories: list[str] | None = None,
     ) -> str:
-        """Generate an empathetic reply from Shirley with deterministic crisis & error fallbacks."""
         if detect_crisis_signal(user_message):
             return CRISIS_FALLBACK_REPLY
 
@@ -211,7 +202,6 @@ class GeminiService:
             return OFFLINE_FALLBACK_REPLY
 
     def embed_text(self, text: str) -> list[float] | None:
-        """Generate a 768-dimensional embedding vector, returning None on error."""
         cleaned = text.strip()
         if not cleaned:
             return None

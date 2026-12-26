@@ -1,5 +1,3 @@
-"""Chat models matching ERD Tables III.5 - III.7."""
-
 import enum
 import uuid
 from datetime import UTC, datetime
@@ -16,20 +14,15 @@ EMBEDDING_DIMENSION = 768
 
 @compiles(Vector, "sqlite")
 def _compile_vector_sqlite(_element, _compiler, **_kwargs) -> str:
-    """Allow schema creation in SQLite test environments."""
     return "BLOB"
 
 
 class MediaSource(str, enum.Enum):
-    """Input source for chat messages."""
-
     TEXT = "text"
     VOICE_TRANSCRIPT = "voice_transcript"
 
 
 class ChatSession(BaseModel):
-    """Conversation session between a student and Shirley."""
-
     __tablename__ = "chat_sessions"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
@@ -52,8 +45,6 @@ class ChatSession(BaseModel):
 
 
 class Message(BaseModel):
-    """Individual user or Shirley chat message."""
-
     __tablename__ = "messages"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
@@ -88,7 +79,6 @@ class Message(BaseModel):
     )
 
     def to_dict(self) -> dict:
-        """Serialize chat message."""
         return {
             "id": str(self.id),
             "session_id": str(self.session_id),
@@ -100,8 +90,6 @@ class Message(BaseModel):
 
 
 class MessageEmbedding(BaseModel):
-    """Vector embedding storage for persistent AI conversational memory."""
-
     __tablename__ = "message_embeddings"
     __table_args__ = (
         Index(

@@ -1,5 +1,3 @@
-"""Flask CLI commands for local and production administration."""
-
 import click
 from flask import Flask
 
@@ -8,8 +6,6 @@ from .services.auth_service import create_spesialis
 
 
 def register_cli_commands(app: Flask) -> None:
-    """Attach management CLI commands to the Flask application."""
-
     @app.cli.command("create-specialist")
     @click.option("--email", required=True, help="Specialist login email.")
     @click.option("--username", required=True, help="Unique username.")
@@ -21,7 +17,6 @@ def register_cli_commands(app: Flask) -> None:
         help="Specialist password.",
     )
     def create_specialist_cmd(email: str, username: str, password: str) -> None:
-        """Provision a campus specialist account."""
         normalized = email.strip().lower()
         if User.query.filter(
             (User.email == normalized) | (User.username == username.strip())

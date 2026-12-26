@@ -1,5 +1,3 @@
-"""Tests for the Emergency / Panic Button module (BVA, EP, and edge cases)."""
-
 import uuid
 
 import pytest
@@ -31,7 +29,6 @@ def _login_student(client, monkeypatch, sub: str, email: str, name: str) -> str:
 
 
 def test_emergency_endpoints_require_mahasiswa_role(client, app):
-    """Unauthenticated and specialist users cannot access student SOS endpoints."""
     assert client.get("/api/v1/emergency/contacts").status_code == 401
     assert client.post("/api/v1/emergency/trigger").status_code == 401
     assert client.get("/api/v1/emergency/logs").status_code == 401
@@ -53,7 +50,6 @@ def test_emergency_endpoints_require_mahasiswa_role(client, app):
 
 
 def test_emergency_contacts_dialer_uris_and_immutability(client, monkeypatch):
-    """Contacts include campus counseling and national hotlines with tel: URIs and no GPS."""
     token = _login_student(
         client, monkeypatch, "sub-econt", "econt@student.telkomuniversity.ac.id", "ECont"
     )
@@ -76,7 +72,6 @@ def test_emergency_contacts_dialer_uris_and_immutability(client, monkeypatch):
 
 @pytest.mark.parametrize("payload", [None, {}, [], "unexpected", 123])
 def test_trigger_panic_button_resilient_to_any_or_empty_body(client, monkeypatch, payload):
-    """Panic button trigger succeeds without requiring a specific request body."""
     token = _login_student(
         client, monkeypatch, "sub-etrig", "etrig@student.telkomuniversity.ac.id", "ETrig"
     )
@@ -96,7 +91,6 @@ def test_trigger_panic_button_resilient_to_any_or_empty_body(client, monkeypatch
 
 
 def test_emergency_logs_filtering_cross_user_isolation_and_404(client, app, monkeypatch):
-    """Verify pending/resolved filtering, single-log lookup, 404, and cross-user isolation."""
     token_a = _login_student(
         client, monkeypatch, "sub-ea", "ea@student.telkomuniversity.ac.id", "Student EA"
     )
@@ -116,7 +110,6 @@ def test_emergency_logs_filtering_cross_user_isolation_and_404(client, app, monk
         resolved_log.specialist_note = "Sudah dihubungi via konseling kampus."
         db.session.commit()
 
-    # Case-insensitive and trimmed status filter (Equivalence Partitioning)
     pending_list = client.get("/api/v1/emergency/logs?status=PENDING", headers=headers_a)
     resolved_list = client.get("/api/v1/emergency/logs?status=%20resolved%20", headers=headers_a)
     assert pending_list.status_code == 200
@@ -124,7 +117,6 @@ def test_emergency_logs_filtering_cross_user_isolation_and_404(client, app, monk
     assert resolved_list.status_code == 200
     assert [item["id"] for item in resolved_list.get_json()["logs"]] == [first["id"]]
 
-    # Single-log ownership & 404 checks
     own = client.get(f"/api/v1/emergency/logs/{first['id']}", headers=headers_a)
     assert own.status_code == 200
     assert (
@@ -142,7 +134,6 @@ def test_emergency_logs_filtering_cross_user_isolation_and_404(client, app, monk
 
 @pytest.mark.parametrize("bad_status", ["", "   ", "open", "cancelled", "123"])
 def test_emergency_logs_reject_invalid_status_partitions(client, monkeypatch, bad_status):
-    """Invalid status query values return 400."""
     token = _login_student(
         client, monkeypatch, "sub-estat", "estat@student.telkomuniversity.ac.id", "EStat"
     )
@@ -155,7 +146,6 @@ def test_emergency_logs_reject_invalid_status_partitions(client, monkeypatch, ba
 
 @pytest.mark.parametrize("bad_limit", ["0", "-1", "101", "abc", "", "1.5"])
 def test_emergency_logs_reject_invalid_limit_boundaries(client, monkeypatch, bad_limit):
-    """Out-of-range and non-integer limit values return 400."""
     token = _login_student(
         client, monkeypatch, "sub-elim", "elim@student.telkomuniversity.ac.id", "ELim"
     )
@@ -167,7 +157,6 @@ def test_emergency_logs_reject_invalid_limit_boundaries(client, monkeypatch, bad
 
 
 def test_emergency_logs_accept_limit_boundaries_and_reject_bool_service(client, app, monkeypatch):
-    """limit=1 and limit=100 succeed; boolean limit raises EmergencyValidationError."""
     token = _login_student(
         client, monkeypatch, "sub-ebva", "ebva@student.telkomuniversity.ac.id", "EBva"
     )
@@ -188,7 +177,6 @@ def test_emergency_logs_accept_limit_boundaries_and_reject_bool_service(client, 
 
 
 def test_emergency_deleted_user_returns_404(client, app, monkeypatch):
-    """Deleted user JWT receives 404 on SOS trigger."""
     token = _login_student(
         client, monkeypatch, "sub-edel", "edel@student.telkomuniversity.ac.id", "EDel"
     )

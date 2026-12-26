@@ -1,5 +1,3 @@
-"""DASS-21 screening questionnaire, evaluation, and history routes for Mahasiswa."""
-
 from flask import Blueprint, jsonify, request
 
 from ..services.dass_service import (
@@ -18,14 +16,12 @@ dass_bp = Blueprint("dass", __name__)
 @dass_bp.get("/questions")
 @role_required("mahasiswa")
 def get_questions():
-    """Return the 21 Indonesian DASS-21 items and answer scale."""
     return jsonify(get_questionnaire_payload()), 200
 
 
 @dass_bp.post("/evaluate")
 @role_required("mahasiswa")
 def evaluate_dass():
-    """Evaluate 21 DASS-21 responses, update student risk status, and store results."""
     payload = request.get_json(silent=True)
     if payload is None:
         payload = {}
@@ -71,7 +67,6 @@ def evaluate_dass():
 @dass_bp.get("/history")
 @role_required("mahasiswa")
 def dass_history():
-    """Return past DASS-21 evaluations for the authenticated student."""
     limit_raw = request.args.get("limit", "20")
     try:
         limit = int(limit_raw)
@@ -86,6 +81,5 @@ def dass_history():
 @dass_bp.get("/latest")
 @role_required("mahasiswa")
 def latest_dass():
-    """Return the authenticated student's most recent DASS-21 evaluation."""
     latest = get_latest_dass_analysis(get_current_user_id())
     return jsonify({"analysis": latest.to_dict() if latest else None}), 200

@@ -1,5 +1,3 @@
-"""Authentication routes for Mahasiswa (Google Auth) and Spesialis."""
-
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required
 
@@ -17,7 +15,6 @@ auth_bp = Blueprint("auth", __name__)
 
 @auth_bp.post("/google")
 def login_google():
-    """Authenticate or register a student with a Google OAuth ID token."""
     payload = request.get_json(silent=True) or {}
     token = (payload.get("id_token") or "").strip()
     if not token:
@@ -37,7 +34,6 @@ def login_google():
 
 @auth_bp.post("/specialist/login")
 def login_specialist():
-    """Authenticate a campus specialist/psychologist with email and password."""
     payload = request.get_json(silent=True) or {}
     email = (payload.get("email") or "").strip()
     password = payload.get("password") or ""
@@ -55,7 +51,6 @@ def login_specialist():
 @auth_bp.post("/refresh")
 @jwt_required(refresh=True)
 def refresh_token():
-    """Exchange a valid refresh token for a fresh access token."""
     user = db.session.get(User, get_current_user_id())
     if user is None:
         return jsonify({"error": "Not found", "message": "User not found."}), 404
@@ -67,7 +62,6 @@ def refresh_token():
 @auth_bp.get("/me")
 @jwt_required()
 def get_current_user():
-    """Return the authenticated user's profile."""
     user = db.session.get(User, get_current_user_id())
     if user is None:
         return jsonify({"error": "Not found", "message": "User not found."}), 404

@@ -1,6 +1,5 @@
-"""Application factory for the JEDA Flask API."""
-
 import contextlib
+import importlib
 import os
 
 from dotenv import load_dotenv
@@ -15,8 +14,6 @@ from .routes import register_blueprints
 
 
 def _register_jwt_handlers() -> None:
-    """Return uniform JSON 401 responses for JWT authentication errors."""
-
     @jwt.unauthorized_loader
     def _missing_token(reason: str):
         return jsonify({"error": "Unauthorized", "message": reason}), 401
@@ -31,7 +28,6 @@ def _register_jwt_handlers() -> None:
 
 
 def _register_pgvector_listener(app: Flask) -> None:
-    """Register pgvector adapter on PostgreSQL DBAPI connections."""
     with app.app_context():
         engine = db.engine
         if engine.dialect.name != "postgresql":
@@ -40,12 +36,10 @@ def _register_pgvector_listener(app: Flask) -> None:
         @event.listens_for(engine, "connect")
         def _on_connect(dbapi_connection, _connection_record):
             with contextlib.suppress(Exception):
-                # Extension may not exist yet before the initial migration runs.
                 register_vector(dbapi_connection)
 
 
 def create_app(config_name: str | None = None) -> Flask:
-    """Create and configure the Flask application."""
     load_dotenv()
     app = Flask(__name__)
 
@@ -57,7 +51,7 @@ def create_app(config_name: str | None = None) -> Flask:
     jwt.init_app(app)
     cors.init_app(app, resources={r"/api/*": {"origins": app.config["CORS_ORIGINS"]}})
 
-    from . import models  # noqa: F401
+    importlib.import_module(".models", package=__package__)
 
     _register_pgvector_listener(app)
     _register_jwt_handlers()

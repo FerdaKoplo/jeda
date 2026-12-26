@@ -1,5 +1,3 @@
-"""Authentication service for Mahasiswa (Google Auth) and Spesialis (credentials)."""
-
 import re
 
 from flask import current_app
@@ -13,7 +11,6 @@ from ..models.user import User, UserRole
 
 
 def verify_google_id_token(token: str) -> dict:
-    """Verify a Google OAuth ID token and return its decoded claims."""
     client_id = current_app.config.get("GOOGLE_CLIENT_ID")
     if not client_id:
         raise ValueError("GOOGLE_CLIENT_ID is not configured.")
@@ -27,7 +24,6 @@ def verify_google_id_token(token: str) -> dict:
 
 
 def issue_tokens(user: User) -> dict[str, str]:
-    """Generate JWT access and refresh tokens containing user role claims."""
     claims = {"role": user.role.value, "email": user.email}
     identity = str(user.id)
     return {
@@ -37,7 +33,6 @@ def issue_tokens(user: User) -> dict[str, str]:
 
 
 def _generate_unique_username(seed: str) -> str:
-    """Build a unique username slug derived from a display name or email prefix."""
     cleaned = re.sub(r"[^a-z0-9_]+", "_", seed.lower()).strip("_") or "student"
     base = cleaned[:80]
     candidate = base
@@ -49,7 +44,6 @@ def _generate_unique_username(seed: str) -> str:
 
 
 def authenticate_mahasiswa_google(token: str) -> tuple[User, dict[str, str]]:
-    """Authenticate or register a student using a verified Google OAuth ID token."""
     claims = verify_google_id_token(token)
     google_sub = claims["sub"]
     email = claims["email"].lower()
@@ -77,7 +71,6 @@ def authenticate_mahasiswa_google(token: str) -> tuple[User, dict[str, str]]:
 
 
 def create_spesialis(email: str, username: str, password: str) -> User:
-    """Create a campus specialist account with a hashed password."""
     normalized_email = email.strip().lower()
     user = User(
         email=normalized_email,
@@ -91,7 +84,6 @@ def create_spesialis(email: str, username: str, password: str) -> User:
 
 
 def authenticate_spesialis(email: str, password: str) -> tuple[User, dict[str, str]] | None:
-    """Verify specialist email/password credentials and return user with JWT tokens."""
     normalized_email = email.strip().lower()
     user = User.query.filter_by(email=normalized_email, role=UserRole.SPESIALIS).first()
     if user is None or not user.password_hash:
